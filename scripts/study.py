@@ -1088,6 +1088,13 @@ def _npx_install_skills(agent: str) -> bool:
         "--frozen-lockfile", "--no-telemetry", "--agent", agent,
     ]
     r = subprocess.run(cmd, cwd=str(ROOT), text=True, capture_output=True, env=env)
+    if r.returncode != 0 and ("EPERM" in (r.stderr or "") or "EACCES" in (r.stderr or "")):
+        cache = ROOT / ".local" / "npm-cache"
+        cache.mkdir(parents=True, exist_ok=True)
+        env2 = env.copy()
+        env2["npm_config_cache"] = str(cache)
+        print("npx hit a permission problem in the default npm cache; retrying with .local/npm-cache")
+        r = subprocess.run(cmd, cwd=str(ROOT), text=True, capture_output=True, env=env2)
     if r.returncode != 0:
         print("error: npx skills install failed", file=sys.stderr)
         print((r.stderr or r.stdout)[-2000:], file=sys.stderr)
@@ -1212,10 +1219,10 @@ def cmd_reset(args: argparse.Namespace) -> int:
         sd = sessions_dir(overlay, tid)
         dest_dir = overlay / "archive" / stamp
         if td.exists():
-            dest_dir.mkdir(parents=True, exist_ok=True)
+            (dest_dir / "tracks").mkdir(parents=True, exist_ok=True)
             shutil.move(str(td), str(dest_dir / "tracks" / tid))
         if sd.exists():
-            dest_dir.mkdir(parents=True, exist_ok=True)
+            (dest_dir / "state" / "sessions").mkdir(parents=True, exist_ok=True)
             shutil.move(str(sd), str(dest_dir / "state" / "sessions" / tid))
         td.mkdir(parents=True, exist_ok=True)
         for filename in ("MISSION.md", "NOTES.md"):
