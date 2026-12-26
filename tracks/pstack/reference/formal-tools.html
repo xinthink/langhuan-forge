@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参考卡 · formal verification 工具选择</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page card">
+
+  <p class="eyebrow">
+    <span>Reference</span><span class="dot"></span><span>Formal verification</span><span class="dot"></span><span>Print me</span>
+  </p>
+
+  <h1 style="font-size:2rem">Formal verification 工具选择</h1>
+
+  <p class="lede" style="font-size:1rem">
+    先问性质，再问工具；先问代价，再问精度。
+    顺序问题 → model checker；输入问题 → code verifier；规模问题 → proof；
+    没有 verifier → 对真实代码做生成输入测试。
+  </p>
+
+  <h2><span class="num">1</span>Four questions</h2>
+
+  <table>
+    <caption>pstack's default position; the repo's language and toolchain still decide the cheapest path</caption>
+    <thead>
+      <tr><th>Question</th><th>Tool</th><th>What a pass means</th><th>Main cost</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Can events happen in a bad order?</td>
+        <td>A model checker over a small model of the design; TLA+ / TLC is pstack's default.</td>
+        <td>All reachable states within the model, bounds, and assumptions satisfy the property.</td>
+        <td>Model drift; abstraction gaps; state-space explosion.</td>
+      </tr>
+      <tr>
+        <td>Does the code itself satisfy a property for every input?</td>
+        <td>A verifier that runs on the real code; pstack leaves the product choice to language and property.</td>
+        <td>The verification conditions are discharged within the tool's assumptions and scope.</td>
+        <td>Tool/language support; hard verification conditions; incomplete models.</td>
+      </tr>
+      <tr>
+        <td>Must the property hold at every size?</td>
+        <td>A proof assistant / proof; pstack's proof route uses Lean 4.</td>
+        <td>The kernel accepts the proof; the conclusion does not rely on a finite bound.</td>
+        <td>Proof engineering; axioms, native code, and <code>sorry</code> are trust boundaries.</td>
+      </tr>
+      <tr>
+        <td>No verifier runs on this language?</td>
+        <td>Generated-input testing against the real code, not a hand-written model of a function.</td>
+        <td>The generated inputs did not break the property.</td>
+        <td>Generator and input coverage; this is not a proof.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">2</span>What a pass covers</h2>
+
+  <table>
+    <caption>Formal verification proves a scoped claim, not the whole system</caption>
+    <thead>
+      <tr><th>The pass covers</th><th>The pass does not cover</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>One stated property.</td><td>Other properties, other bugs, end-to-end behavior.</td></tr>
+      <tr><td>The model or the code the tool actually analyzed.</td><td>Product code that is not mapped to the model.</td></tr>
+      <tr><td>The declared bounds.</td><td>Executions outside those bounds.</td></tr>
+      <tr><td>The stated assumptions.</td><td>Assumptions the model silently omitted.</td></tr>
+      <tr><td>The proof's definitions and trusted axioms.</td><td>Whether the theorem is the property you meant.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">3</span>TLA+ family</h2>
+
+  <table>
+    <caption>Language, parser, checker, proof system, and a symbolic alternative are different things</caption>
+    <thead>
+      <tr><th>Name</th><th>What it is</th><th>Role in this course</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>TLA+</strong></td><td>Specification language for modeling programs and systems, especially concurrent and distributed ones.</td><td>Write the small design model.</td></tr>
+      <tr><td><strong>SANY</strong></td><td>Parser and syntax checker for TLA+ specifications.</td><td>Catches syntax and some semantic errors first.</td></tr>
+      <tr><td><strong>TLC</strong></td><td>Explicit-state model checker; checks safety and liveness.</td><td>pstack's TLA+ route uses it.</td></tr>
+      <tr><td><strong>TLAPS</strong></td><td>Proof system for TLA+.</td><td>Another path; not the current pstack route.</td></tr>
+      <tr><td><strong>Apalache</strong></td><td>Symbolic model checker backed by SMT / Z3.</td><td>An alternative in the TLA+ ecosystem; <code>/statechart</code> does not use it.</td></tr>
+      <tr><td><strong>Lean 4</strong></td><td>Proof assistant; kernel-checks proofs.</td><td>pstack's proof and trust-boundary route.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">4</span>A counterexample is a finding candidate</h2>
+
+  <ul class="checklist">
+    <li>Do not weaken the property or the model to make the check pass.</li>
+    <li>Do not edit product code unless the user asks.</li>
+    <li>Replay every step against the real code, one action at a time.</li>
+    <li>If a step cannot happen in the code, suspect the model first.</li>
+    <li>If every step can happen, report the bug with the trace, the harm, and the introducing commit.</li>
+  </ul>
+
+  <h2><span class="num">5</span>Before you model</h2>
+
+  <ul class="checklist">
+    <li>Can the concurrent actors write their own file, key, branch, or directory instead of sharing one?</li>
+    <li>Is there a cheap local test path that already covers the risk?</li>
+    <li>Can the real app be driven and the behavior captured as runtime evidence?</li>
+    <li>Is the property stated so plainly that a non-author can recognize a violation?</li>
+    <li>Will someone maintain the model and its sync commit after the code moves?</li>
+  </ul>
+
+  <div class="callout callout--quiet">
+    <span class="label">The pstack line</span>
+    A test checks the cases that someone thought to write. Formal verification checks every case in a stated scope.
+    The pass covers the model or the bound, not the whole system.
+  </div>
+
+  <p>
+    版本：pstack <code>v0.15.51</code>（官方 <code>cursor/plugins</code> commit <code>3f7f415</code>，MIT）。
+    Sources：
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/create-formal-verification-skill/SKILL.md">create-formal-verification-skill</a> ·
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/statechart/SKILL.md">/statechart</a> ·
+    <a href="https://lamport.azurewebsites.net/tla/tools.html">TLA+ Tools</a> ·
+    <a href="https://lean-lang.org/doc/reference/latest/ValidatingProofs/">Validating a Lean Proof</a>.
+  </p>
+
+  <nav class="footnav">
+    <a href="../lessons/0002-question-chooses-the-tool.html">第 2 课 · 先问性质，再问工具</a>
+    <span>第 3 课（待定）· create 的四道门</span>
+  </nav>
+
+</main>
+</body>
+</html>

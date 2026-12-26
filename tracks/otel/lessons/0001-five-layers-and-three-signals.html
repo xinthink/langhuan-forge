@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 课 · 先画一张图：六层与三条信号</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page">
+
+  <p class="eyebrow">
+    <span>Lesson 01</span><span class="dot"></span><span>OpenTelemetry</span><span class="dot"></span><span>12 min</span>
+  </p>
+
+  <h1>先画一张图：六层与三条信号</h1>
+
+  <p class="lede">
+    你要建的不是一个 SDK，而是一套能跨团队对齐的契约。OpenTelemetry 把遥测从产生到落地拆成
+    六个可以分别替换的层；三条信号加一条 context，决定这些层如何互相说话。
+    这一课只做一件事：把这张图和「谁拥有什么」讲清楚，后面每个选型都能挂回它。
+  </p>
+
+  <div class="meta">
+    <span>先修：无需 OTel 经验</span>
+    <span>场景：iOS + Android 原生 · 商业 APM</span>
+    <span>带走：六层地图与一页归属</span>
+  </div>
+
+  <h2 id="s1"><span class="num">1</span>它只做三件事</h2>
+
+  <p>
+    OpenTelemetry 的官方定义是一个 <strong>observability framework and toolkit</strong>，负责遥测数据的
+    <strong>generation</strong>（生成）、<strong>export</strong>（导出）、<strong>collection</strong>（采集）；
+    开源，且 vendor- and tool-agnostic。<strong>它不是可观测性 backend</strong>——存储与可视化明确留给别的工具。
+    见 <a href="https://opentelemetry.io/docs/what-is-opentelemetry/">What is OpenTelemetry?</a>。
+  </p>
+
+  <p>
+    它同时给出了两条可以直接写进方案的原则：<strong>数据归你</strong>（no vendor lock-in），
+    <strong>只学一套 API 与约定</strong>。换后端不换埋点，就是这两条原则的工程后果。
+  </p>
+
+  <div class="callout">
+    <span class="label">对照现实场景</span>
+    商业 APM（例如 AppDynamics、New Relic 等）把生成、传输、存储、展示纵向包在一个产品里。
+    OTel 做的是横向拆分：每一段都有公开契约，可以单独替换。你的平台真正要拥有的，是中间那几层，
+    而不是某个后端产品。并存也不冲突：OTel 负责把数据标准化地送出去，后端仍然可选。
+  </div>
+
+  <p>
+    所以「端到端」在 OTel 里的意思不是买一个覆盖端到端的工具，而是：<strong>同一条 trace 的 context
+    能从手机一路传到服务端，并且每一层按同一套语义记录</strong>。缺的是哪一段，端到端就断在哪一段。
+  </p>
+
+  <h2 id="s2"><span class="num">2</span>六个可替换的层</h2>
+
+  <p>
+    下面这张图是这一课要带走的东西，也是后面每一课的坐标系。它的用法只有一个：对每一层问
+    「谁负责、换掉它要付出什么」。这张图也收在<a href="../reference/otel-map.html">参考卡</a>里，方便打印。
+  </p>
+
+  <div class="ladder">
+    <div class="ladder__row">
+      <span class="ladder__n">01</span>
+      <span class="ladder__name">Data model</span>
+      <span class="ladder__q">What do we record — span, metric point, log record — and what do we call it?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">02</span>
+      <span class="ladder__name">API</span>
+      <span class="ladder__q">What does application code call to record telemetry?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">03</span>
+      <span class="ladder__name">SDK</span>
+      <span class="ladder__q">How is it sampled, batched, and exported?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">04</span>
+      <span class="ladder__name">OTLP</span>
+      <span class="ladder__q">How does it cross a process or network boundary?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">05</span>
+      <span class="ladder__name">Collector</span>
+      <span class="ladder__q">What is filtered, enriched, sampled, or fanned out?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">06</span>
+      <span class="ladder__name">Backend</span>
+      <span class="ladder__q">Where is it stored, queried, and visualized?</span>
+    </div>
+  </div>
+
+  <p>
+    规格里把这件事写成三层契约：<strong>API</strong> 定义代码怎么产生数据，<strong>SDK</strong> 定义语言相关的
+    实现、配置、处理与导出，<strong>Data</strong> 定义 OTLP 与 semantic conventions
+    （<a href="https://opentelemetry.io/docs/concepts/components/">Components</a>）。
+    对平台最关键的是其中三条边界：
+  </p>
+
+  <ul>
+    <li>
+      <strong>API / SDK</strong>：App 代码只依赖 API；SDK 负责采样、批处理、导出与 resource。原生框架对外暴露的
+      应是稳定的 API，SDK 可以随平台版本升级——这就是「埋一次点，换后端不重埋」的机制来源。
+    </li>
+    <li>
+      <strong>SDK / OTLP</strong>：OTLP 是开放的线协议，默认 gRPC 4317、HTTP 4318；trace、metric、log
+      三条信号稳定，profiles 仍在 development
+      （<a href="https://opentelemetry.io/docs/specs/otlp/">OTLP specification 1.12.0</a>）。数据以 OTLP
+      出站之后，后端就成为一个可替换项（前提是目标后端能接收 OTLP，或由 Collector 转换）。
+    </li>
+    <li>
+      <strong>OTLP / Collector</strong>：Collector 的 pipeline 是 <code>receiver → processor → exporter</code>，
+      同一份数据可以 fan-out 到多个后端
+      （<a href="https://opentelemetry.io/docs/collector/architecture/">Collector Architecture</a>）。
+      采样、脱敏、路由这些跨团队策略应该在这层统一，而不是散落在每个 App 里。
+    </li>
+  </ul>
+
+  <h2 id="s3"><span class="num">3</span>三条信号，一条上下文</h2>
+
+  <p>
+    信号是系统输出的类别。OTel 现在支持 traces、metrics、logs、baggage；events 与 profiles 还在
+    development（<a href="https://opentelemetry.io/docs/concepts/signals/">Signals</a>）。
+    三条遥测信号不是替代关系，而是三个提问角度：
+  </p>
+
+  <table>
+    <caption>从你关心的问题选信号，而不是从工具选信号</caption>
+    <thead>
+      <tr><th>Signal</th><th>回答什么</th><th>基本单位</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Trace</strong></td><td>一次请求走了哪些环节，慢在哪</td><td>span（共享 trace ID）</td></tr>
+      <tr><td><strong>Metric</strong></td><td>某段时间的趋势与总量如何</td><td>measurement → data point</td></tr>
+      <tr><td><strong>Log</strong></td><td>那一刻具体发生了什么</td><td>log record</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    它们能互相对上，靠的是 <strong>context propagation</strong>。默认 propagator 使用
+    <a href="https://www.w3.org/TR/trace-context/">W3C TraceContext</a>：调用方把 trace ID 与当前 span ID
+    写进 context，经 HTTP 的 <code>traceparent</code> 头跨进程传递；下游 extract 后创建子 span。
+    头长这样（例子取自官方文档）：
+  </p>
+
+  <pre><code>traceparent: 00-a0892f3577b34da6a3ce929d0e0e4736-f03067aa0ba902b7-01
+             version · trace-id · parent-id · trace-flags</code></pre>
+
+  <p>
+    官方 Signals 页把 baggage 也列在支持项里，但它不是遥测事件，而是随 context 跨服务携带的键值对；
+    events 是一种特殊的 log，profiles 仍在 development（<a href="https://opentelemetry.io/docs/concepts/signals/">Signals</a>）。
+    所以你现在最痛的那件事——「客户端与服务端串不起来」——是 trace 的缺口，不是再多接一个后端。
+  </p>
+
+  <div class="callout callout--quiet">
+    <span class="label">移动端的现实（2026-12 核对）</span>
+    官方状态页上，Swift 只有 traces 是 stable，metrics 和 logs 仍是 development；Kotlin 三样都是
+    development（<a href="https://opentelemetry.io/status/">Status</a>、
+    <a href="https://opentelemetry.io/docs/languages/swift/">Swift</a>）。
+    Android 则额外提供 Agent 级的自动埋点——Activity / Fragment 生命周期、ANR、崩溃、网络变化、
+    慢帧与冻结帧、启动、点击——以及 session、离线缓冲、属性脱敏
+    （<a href="https://opentelemetry.io/docs/platforms/client-apps/android/">Android</a>）。
+    iOS 的官方 client-apps 页面仍是 “Content coming soon”
+    （<a href="https://opentelemetry.io/docs/platforms/client-apps/ios/">iOS</a>），但
+    <a href="https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation">Swift 仓库</a>里已有
+    Crash、MetricKit、Sessions、Screen、Vitals 等 instrumentation。另一个硬约束：CocoaPods 支持按官方公告
+    的时间表计划于 2026-12-02 结束，SPM 是推荐路径
+    （<a href="https://opentelemetry.io/blog/2026/otel-swift-cocoapods-deprecation/">公告</a>）。
+    这个成熟度差异会直接决定你们先落地哪条信号，以及 iOS 侧要补多少自建代码。
+  </div>
+
+  <p>
+    顺带把「六个层」翻译成你的工作语言：<strong>平台拥有 API 与 SDK，Collector 统一策略，
+    后端保持可替换，App 团队只写业务埋点</strong>。这张归属图就是跨团队评审的第一页。
+  </p>
+
+  <h2 id="s4"><span class="num">4</span>练习</h2>
+
+  <script type="application/json" id="quiz-l1">
+  {
+    "title": "第 1 课 · 回忆与判断",
+    "verdicts": {
+      "all": "全对。六层地图与三条信号，你已经能拿去给团队讲了。",
+      "some": "差一点。对照解释回到图上找那一行，再重做一遍。",
+      "none": "先回到第 2、3 节读一遍，再点「重做」。"
+    },
+    "questions": [
+      {
+        "q": "以下哪一项不在 OpenTelemetry 的职责里？",
+        "options": ["把遥测数据存储起来", "把遥测数据生成出来", "把遥测数据导出出去", "把遥测数据采集上来"],
+        "answer": 0,
+        "explain": "OTel 负责 generation / export / collection；backend 负责存储与可视化，官方明确说它不是 backend。"
+      },
+      {
+        "q": "App 团队写业务埋点时，只应该依赖哪一层？",
+        "options": ["采样导出", "传输协议", "调用接口", "存储展示"],
+        "answer": 2,
+        "explain": "API 是代码调用点，SDK / exporter 是实现；换后端只替换实现层，业务埋点不动。"
+      },
+      {
+        "q": "采样、脱敏、路由这些跨团队策略，放在哪一层最合适？",
+        "options": ["应用埋点里", "采集管道里", "后端查询里", "端侧配置里"],
+        "answer": 1,
+        "explain": "Collector 是统一的处理点：receiver → processor → exporter，可以给多个后端 fan-out。"
+      },
+      {
+        "q": "要让 App 的 span 与服务端的 span 属于同一条 trace，HTTP 请求里必须带上什么？",
+        "options": ["trace ID", "span ID", "resource 属性", "traceparent 头"],
+        "answer": 3,
+        "explain": "traceparent 同时携带 trace ID、parent span ID 与 trace-flags；只传 trace ID 不够，下游需要 parent span ID 才能把子 span 挂到正确的父节点。"
+      }
+    ]
+  }
+  </script>
+  <section class="quiz" data-quiz="quiz-l1"></section>
+
+  <div class="task">
+    <span class="label">3 分钟 · 纸面动作</span>
+    <p style="margin:0 0 0.7rem;font-size:0.9rem;color:var(--soft)">
+      不用查资料，就凭你现在知道的画。画不出来的那一格，就是评审会要吵的那一格。
+    </p>
+    <pre><code>layer                    owner now        owner should be
+data model / semconv     ?                ?
+API                      ?                ?
+SDK                      ?                ?
+OTLP / Collector         ?                ?
+backend                  commercial APM   ?</code></pre>
+    <ol>
+      <li>把六层逐行填上「现在谁负责」（App 团队 / 平台 / 后端 / 商业 APM / 其他）。</li>
+      <li>圈出两处空白或多头负责的地方——比如埋点 API 在哪个框架里、采样由谁定。</li>
+      <li>选一个你最熟的核心请求，写一句：客户端 span 要串到服务端 span，还缺哪一环。</li>
+    </ol>
+    <p style="margin:0.7rem 0 0;font-size:0.9rem;color:var(--soft)">
+      把这张表贴在对话里，我按它追问；不想写也可以直接说「我们的 HTTP 层是 X」，我们从那里开始。
+    </p>
+  </div>
+
+  <p class="source">
+    <span class="label">Primary source</span>
+    <a href="https://opentelemetry.io/docs/concepts/components/">OpenTelemetry Components</a>：
+    spec / API / SDK / data 的权威定义与分层。配套读
+    <a href="https://opentelemetry.io/docs/platforms/client-apps/">Client-side Apps</a>，
+    里面有移动端与 server-side 的五个差异，下一课会用到。
+  </p>
+
+  <div class="askme">
+    <span class="label">随时打断我</span>
+    如果现在就想跳过这张图，直接问「商业 APM 和 OTel 怎么并存」或「iOS 那边到底能不能做 metrics」；
+    我会按你的问题把地图翻开。下一课默认讲 <strong>trace 的最小数据模型</strong>：一个 span 里到底记什么，
+    才足以定位问题。想先看上下文传播也可以。
+  </div>
+
+  <nav class="footnav">
+    <a href="../reference/otel-map.html">参考卡 · OTel 六层地图</a>
+    <span>第 2 课（待定）：一个 span 里到底记什么</span>
+  </nav>
+
+</main>
+<script src="../../../assets/quiz.js"></script>
+</body>
+</html>

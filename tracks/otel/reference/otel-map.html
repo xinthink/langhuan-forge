@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参考卡 · OpenTelemetry 六层地图</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page card">
+
+  <p class="eyebrow">
+    <span>Reference</span><span class="dot"></span><span>OpenTelemetry</span><span class="dot"></span><span>Print me</span>
+  </p>
+
+  <h1 style="font-size:2rem">OpenTelemetry 六层地图</h1>
+
+  <p class="lede" style="font-size:1rem">
+    生成 → 导出 → 采集 → 存储。六层可以分别替换；三条信号共享同一个 trace context。
+    给移动平台的一页纸。
+  </p>
+
+  <div class="ladder">
+    <div class="ladder__row">
+      <span class="ladder__n">01</span>
+      <span class="ladder__name">Data model</span>
+      <span class="ladder__q">What do we record — span, metric point, log record — and what do we call it?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">02</span>
+      <span class="ladder__name">API</span>
+      <span class="ladder__q">What does application code call to record telemetry?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">03</span>
+      <span class="ladder__name">SDK</span>
+      <span class="ladder__q">How is it sampled, batched, and exported?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">04</span>
+      <span class="ladder__name">OTLP</span>
+      <span class="ladder__q">How does it cross a process or network boundary?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">05</span>
+      <span class="ladder__name">Collector</span>
+      <span class="ladder__q">What is filtered, enriched, sampled, or fanned out?</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">06</span>
+      <span class="ladder__name">Backend</span>
+      <span class="ladder__q">Where is it stored, queried, and visualized?</span>
+    </div>
+  </div>
+
+  <h2><span class="num">1</span>三条信号与一条 context</h2>
+
+  <table>
+    <caption>官方术语：span、measurement / data point、log record；context 负责把它们串起来</caption>
+    <thead>
+      <tr><th>名称</th><th>回答什么</th><th>单位 / 关键字段</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Trace</strong></td><td>一次请求的路径与耗时</td><td>span；trace ID、span ID、parent</td></tr>
+      <tr><td><strong>Metric</strong></td><td>趋势、总量、分布</td><td>instrument → data point</td></tr>
+      <tr><td><strong>Log</strong></td><td>某刻发生的事件</td><td>log record；可带 trace / span ID</td></tr>
+      <tr><td><strong>Baggage</strong></td><td>跨服务的业务上下文</td><td>key-value；随 propagation 传递</td></tr>
+    </tbody>
+  </table>
+
+  <pre><code>traceparent: 00-a0892f3577b34da6a3ce929d0e0e4736-f03067aa0ba902b7-01
+             version · trace-id · parent-id · trace-flags</code></pre>
+
+  <p>
+    默认 propagator 是 W3C TraceContext；跨服务串联靠 inject / extract 这对动作。
+    注意不要往 baggage 或属性里放 PII。
+  </p>
+
+  <h2><span class="num">2</span>协议与端口</h2>
+
+  <div class="card-grid">
+    <div class="panel">
+      <h4>OTLP 1.12.0</h4>
+      <ul>
+        <li>traces / metrics / logs：stable</li>
+        <li>profiles：development</li>
+        <li>传输：gRPC、HTTP（protobuf / JSON）</li>
+        <li>默认端口：gRPC 4317、HTTP 4318</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h4>Collector</h4>
+      <ul>
+        <li>pipeline：receiver → processor → exporter</li>
+        <li>同一份输入可 fan-out 到多个 exporter</li>
+        <li>两种部署模式：agent、gateway</li>
+        <li>采样、脱敏、路由的集中控制点</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2><span class="num">3</span>移动端 SDK 现状（2026-12）</h2>
+
+  <table>
+    <caption>官方状态页；「Stable」指该信号在对应语言 SDK 中的成熟度</caption>
+    <thead>
+      <tr><th>SDK</th><th>Traces</th><th>Metrics</th><th>Logs</th><th>备注</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Swift</td>
+        <td class="yes">Stable</td>
+        <td>Development</td>
+        <td>Development</td>
+        <td>iOS 主要 SDK；仓库含 Crash、MetricKit、Sessions、Screen、Vitals instrumentation</td>
+      </tr>
+      <tr>
+        <td>Kotlin</td>
+        <td>Development</td>
+        <td>Development</td>
+        <td>Development</td>
+        <td>Kotlin Multiplatform API / SDK</td>
+      </tr>
+      <tr>
+        <td>Java</td>
+        <td class="yes">Stable</td>
+        <td class="yes">Stable</td>
+        <td class="yes">Stable</td>
+        <td>Android Agent 构建在其上</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <span class="label">Android Agent 的现成能力</span>
+    Activity / Fragment 生命周期、ANR、崩溃、网络变化、慢帧与冻结帧、启动、屏幕方向、点击；
+    session、离线缓冲、属性脱敏。iOS 的对应能力分散在 Swift instrumentation 里，
+    官方 client-apps 页面仍待补。
+  </div>
+
+  <div class="callout callout--quiet">
+    <span class="label">iOS 打包</span>
+    CocoaPods 支持按官方公告的时间表计划于 2026-12-02 结束；SPM 是推荐路径。
+    若平台下的 App 还在用 CocoaPods，需要单列迁移计划。
+  </div>
+
+  <h2><span class="num">4</span>官方入口</h2>
+
+  <ul>
+    <li><a href="https://opentelemetry.io/docs/what-is-opentelemetry/">What is OpenTelemetry?</a> — 定义与边界</li>
+    <li><a href="https://opentelemetry.io/docs/concepts/components/">Components</a> — API / SDK / data 与各组件</li>
+    <li><a href="https://opentelemetry.io/docs/concepts/signals/">Signals</a> — 三信号、baggage、events、profiles</li>
+    <li><a href="https://opentelemetry.io/docs/concepts/context-propagation/">Context propagation</a> — traceparent 与安全</li>
+    <li><a href="https://opentelemetry.io/docs/platforms/client-apps/">Client-side Apps</a> — 移动端差异与 RUM</li>
+    <li><a href="https://opentelemetry.io/docs/platforms/client-apps/android/">Android</a> · <a href="https://opentelemetry.io/docs/languages/swift/">Swift</a> · <a href="https://opentelemetry.io/docs/languages/kotlin/">Kotlin</a></li>
+    <li><a href="https://opentelemetry.io/docs/collector/architecture/">Collector Architecture</a> — pipeline 与部署模式</li>
+    <li><a href="https://opentelemetry.io/docs/specs/otlp/">OTLP Specification</a> — 1.12.0</li>
+    <li><a href="https://opentelemetry.io/status/">Status</a> — 各语言 SDK 的成熟度</li>
+    <li><a href="https://opentelemetry.io/blog/2026/otel-swift-cocoapods-deprecation/">CocoaPods Deprecation Notice</a></li>
+  </ul>
+
+  <div class="takeaway">
+    <span class="label">判据</span>
+    平台拥有 API 与 SDK，Collector 集中策略，后端保持可换；App 团队只写业务埋点。
+    任何一张方案图，先问这四句话分别落在哪一层。
+  </div>
+
+  <p class="cite">
+    来源：opentelemetry.io 的 What is OpenTelemetry、Components、Signals、Context propagation、
+    Client-side Apps、Android、Swift、Kotlin、Collector Architecture、OTLP Specification、Status，以及
+    OpenTelemetry 博客的 CocoaPods Deprecation Notice（2026-12-24 抓取）。
+    配套课程：<a href="../lessons/0001-five-layers-and-three-signals.html">第 1 课 · 先画一张图</a>。
+  </p>
+
+</main>
+</body>
+</html>

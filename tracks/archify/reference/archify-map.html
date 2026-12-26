@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参考卡 · Archify 地图</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page card">
+
+  <p class="eyebrow">
+    <span>Reference</span><span class="dot"></span><span>Archify</span><span class="dot"></span><span>Print me</span>
+  </p>
+
+  <h1 style="font-size:2rem">Archify 地图：源文件、校验、证据</h1>
+
+  <p class="lede" style="font-size:1rem">
+    Agent 写事实，Archify 管几何，读者下判断。图是入口，源文件才是资产。
+    一页纸，给团队讲 Archify 的结构与边界。
+  </p>
+
+  <div class="ladder">
+    <div class="ladder__row">
+      <span class="ladder__n">01</span>
+      <span class="ladder__name">Agent</span>
+      <span class="ladder__q">Chooses the type, asks for missing facts, writes the typed source, cites evidence.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">02</span>
+      <span class="ladder__name">Source</span>
+      <span class="ladder__q">Typed JSON (or .archify.md for a page); reviewable, diffable, the truth for the diagram.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">03</span>
+      <span class="ladder__name">Gates</span>
+      <span class="ladder__q">validate -> deliver -> strict check -> real-browser browser-check; receipt on pass.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">04</span>
+      <span class="ladder__name">Evidence</span>
+      <span class="ladder__q">Commit-pinned source links, Code Analysis findings, PR change marks.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">05</span>
+      <span class="ladder__name">Reader</span>
+      <span class="ladder__q">Clicks through, inspects the source, and owns the verdict.</span>
+    </div>
+  </div>
+
+  <h2><span class="num">1</span>Three surfaces</h2>
+
+  <table>
+    <caption>v3.4.0 tag 50e924b; local checkout f12ba73, one CI-only commit later</caption>
+    <thead>
+      <tr><th>Surface</th><th>Entry</th><th>Answers</th><th>Boundary</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>archify</code> (core skill)</td>
+        <td>Agent loads the skill</td>
+        <td>What does this system, flow, or state look like?</td>
+        <td>10 native types plus Explainers, Story and Code Analysis; not a runtime monitor.</td>
+      </tr>
+      <tr>
+        <td><code>archify-pr</code> (companion skill)</td>
+        <td>PR / MR workflow</td>
+        <td>What changed in this diff, and where does it propagate?</td>
+        <td>Requires core archify; reports evidence and never a risk verdict.</td>
+      </tr>
+      <tr>
+        <td><code>archify-action</code> (GitHub Action)</td>
+        <td>CI workflow</td>
+        <td>Did this PR drift from the tracked architecture?</td>
+        <td>Modes auto / compare / code-analysis; languages ts, py, java, kotlin.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">2</span>Artifact chain</h2>
+
+  <div class="cycle">
+    <div class="cycle__step"><b>Choose the question</b><span>Agent picks one of 10 types.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Write the source</b><span>Typed JSON, or .archify.md for a page.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Validate and render</b><span>Schema, render, real-browser check.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Share the artifact</b><span>Standalone HTML; export on demand.</span></div>
+    <div class="cycle__back"><b>Back edge</b>: repairs go into the source, not into the picture.</div>
+  </div>
+
+  <h2><span class="num">3</span>Ten native types</h2>
+
+  <table>
+    <caption>Pick the type from the question, never the other way around</caption>
+    <thead>
+      <tr><th>Type</th><th>Use for</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>architecture</code></td><td>Components, services, boundaries, ownership; what something is made of.</td></tr>
+      <tr><td><code>workflow</code></td><td>Processes, approval gates, CI/CD, runbooks, step-by-step plans.</td></tr>
+      <tr><td><code>sequence</code></td><td>API call chains, request lifecycles, async traces, returns.</td></tr>
+      <tr><td><code>dataflow</code></td><td>Pipelines, ETL/ELT, lineage, governance, consumers.</td></tr>
+      <tr><td><code>lifecycle</code></td><td>State transitions, retries, waiting and terminal states.</td></tr>
+      <tr><td><code>erd</code></td><td>Entities, keys, cardinality between them.</td></tr>
+      <tr><td><code>class</code></td><td>Types, members, and inheritance / composition relationships.</td></tr>
+      <tr><td><code>tree</code></td><td>Single-parent containment: modules, capabilities, org-style breakdowns.</td></tr>
+      <tr><td><code>timeline</code></td><td>Incidents, release histories, timestamped events on a clock.</td></tr>
+      <tr><td><code>waterfall</code></td><td>Span durations, overlap and nesting of one request or run.</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    <code>explainer</code> is a separate artifact type: a one-page answer that leads with the conclusion and mixes
+    text, tables, steps, charts and verified diagrams. It is not an eleventh native diagram type.
+  </p>
+
+  <h2><span class="num">4</span>Evidence boundary</h2>
+
+  <table>
+    <caption>Each evidence class answers a different question; none substitutes for another</caption>
+    <thead>
+      <tr><th>Evidence</th><th>Proves</th><th>Does not prove</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Artifact checks</td>
+        <td>The source is valid, renders, and passes browser geometry checks.</td>
+        <td>The system matches the diagram; any runtime behaviour.</td>
+      </tr>
+      <tr>
+        <td>Repository evidence</td>
+        <td>At a pinned commit, the cited code contains these components and relations.</td>
+        <td>Deployment facts; unmodeled paths; runtime outside the code.</td>
+      </tr>
+      <tr>
+        <td>Code Analysis</td>
+        <td>Static dependencies, cycles and complexity hotspots in one selected language and scope.</td>
+        <td>Runtime failure; uncovered languages or scopes; absence of findings is not absence of problems.</td>
+      </tr>
+      <tr>
+        <td>PR change diagram</td>
+        <td>What changed in the three-dot diff, with change marks and one hop of context.</td>
+        <td>Risk, safety or mergeability; the reviewer keeps that verdict.</td>
+      </tr>
+      <tr>
+        <td>Runtime / performance</td>
+        <td>Nothing: Archify is not an APM or a profiler.</td>
+        <td>Startup time, memory, crashes and live traffic need traces, profiles or APM.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--quiet">
+    <span class="label">The one rule to quote</span>
+    A diagram is a model of the facts the author supplies. Passing diagram checks does not prove the real system behaves that way.
+    Waterfall and timeline values are authored input, not measurements.
+  </div>
+
+  <h2><span class="num">5</span>Mobile coverage</h2>
+
+  <table>
+    <caption>Checked on 2026-12-25 against ./archify-src</caption>
+    <thead>
+      <tr><th>Target</th><th>Coverage</th><th>Gap</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Android source</td>
+        <td>Java and Kotlin adapters; <code>archify-action</code> accepts <code>java</code> and <code>kotlin</code>.</td>
+        <td>One adapter per run; static only.</td>
+      </tr>
+      <tr>
+        <td>iOS source</td>
+        <td>No Swift or Objective-C adapter; <code>--language swift</code> returns <code>extract/adapter-unknown</code>.</td>
+        <td>PR change diagrams still work; no static dependency analysis.</td>
+      </tr>
+      <tr>
+        <td>Runtime / performance</td>
+        <td>Not covered by Archify.</td>
+        <td>Use APM, profiles and traces; author-supplied waterfall is not a measurement.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <span class="label">Harness note</span>
+    The community package <code>@tt-a1i/archify-dsh@1.2.0</code> bundles Archify 3.3.0 and was
+    accepted on DSH 0.2.2-rc.5. Check the versions of your DSH install before relying on the plugin;
+    this course uses the CLI from pinned source as the baseline.
+  </div>
+
+  <h2><span class="num">6</span>Rules that keep it honest</h2>
+
+  <ul class="checklist">
+    <li><strong>Source before picture.</strong> Change the JSON or the page source; regenerate the artifact.</li>
+    <li><strong>No proof by rendering.</strong> A passing receipt proves the artifact, not the system it describes.</li>
+    <li><strong>Pin the evidence.</strong> Cite a commit and a file; label unknown deployment facts as unknown.</li>
+    <li><strong>State the adapter.</strong> One language per run; Kotlin is supported, Swift and Objective-C are not.</li>
+    <li><strong>Keep the verdict with the reader.</strong> PR diagrams never say SAFE, LOW RISK or MERGEABLE.</li>
+    <li><strong>Do not claim runtime.</strong> No APM, no profiling, no live traffic.</li>
+  </ul>
+
+  <p>
+    Version: Archify <code>v3.4.0</code> (tag <code>50e924b</code>; local checkout <code>f12ba73</code>, one CI-only commit later; Apache-2.0).
+    Sources:
+    <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify/SKILL.md">core SKILL.md</a> ·
+    <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify-pr/SKILL.md">archify-pr SKILL.md</a> ·
+    <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/integrations/github-action/README.md">action README</a> ·
+    <a href="https://archify.si/zh/agent-diagrams">Agent 画图指南</a>.
+  </p>
+
+  <nav class="footnav">
+    <a href="../lessons/0001-source-is-the-asset.html">第 1 课 · 图是入口，源文件才是资产</a>
+  </nav>
+
+</main>
+</body>
+</html>

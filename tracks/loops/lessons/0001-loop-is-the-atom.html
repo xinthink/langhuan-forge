@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 课 · 循环是原子，图是接线</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page">
+
+  <p class="eyebrow">
+    <span>Lesson 01</span><span class="dot"></span><span>Loop → Graph</span><span class="dot"></span><span>12 min</span>
+  </p>
+
+  <h1>循环是原子，图是接线</h1>
+
+  <p class="lede">
+    过去两年，<code>prompt → context → harness → loop → graph</code> 这条梯子大约每十二个月往上长一层。
+    你要给团队设计的 agentic SDLC，落点在第四层和第五层之间。这一课只解决一件事：
+    <strong>把 loop 和 graph 各自放回原位</strong>，让你在评审会上能说清一句话——这条边，是我们决定，还是模型决定。
+  </p>
+
+  <div class="meta">
+    <span>面向 agentic SDLC 的设计者</span>
+    <span>目标：把任意一条现有流程拆成 loop 链</span>
+    <span>配套：<a href="../reference/loop-graph-map.html">Loop → Graph 一页纸</a></span>
+  </div>
+
+  <h2 id="s1"><span class="num">1</span>五层梯子：每一层包住上一层</h2>
+
+  <p>
+    这五个词不是互相替代的关系，是同一台机器的五层。Addy Osmani 的说法是
+    <em>“the leverage moves up a layer”</em>——杠杆点上移一层，下面的层不会消失，
+    只是从「你手动做的事」变成「系统替你做的事」。
+  </p>
+
+  <div class="ladder">
+    <div class="ladder__row"><span class="ladder__n">05</span><span class="ladder__name">graph engineering</span><span class="ladder__q">多个 loop 之间的边由谁声明，失败分支走哪里，谁负责哪个域</span></div>
+    <div class="ladder__row"><span class="ladder__n">04</span><span class="ladder__name">loop engineering</span><span class="ladder__q">谁在提示它、什么时候停、停的条件算什么数</span></div>
+    <div class="ladder__row"><span class="ladder__n">03</span><span class="ladder__name">harness engineering</span><span class="ladder__q">一个 agent 在什么环境里跑：工具、权限、沙箱、记忆、反馈</span></div>
+    <div class="ladder__row"><span class="ladder__n">02</span><span class="ladder__name">context engineering</span><span class="ladder__q">这一次，窗口里放哪些文件、规范、历史和约束</span></div>
+    <div class="ladder__row"><span class="ladder__n">01</span><span class="ladder__name">prompt engineering</span><span class="ladder__q">这一次，这句话怎么说</span></div>
+  </div>
+
+  <p class="cite">
+    命名时间线：<a href="https://addyosmani.com/blog/loop-engineering/">Osmani, Loop Engineering</a>（2026-06）明确把 loop 放在 harness 上一层；
+    prompt / context / harness 三词在 2023–2026 间陆续成型。
+  </p>
+
+  <div class="callout">
+    <span class="label">Architect's lens</span>
+    <p>
+      梯子的用法不是「往上爬」而是「往下查」。团队说要做 loop，先问 harness 定了没有：
+      工具、权限、反馈信号如果还在飘，loop 只是把不稳定的东西自动化了 100 倍。
+      Osmani 自己承认，一年前想要 loop 只能自己维护一堆 bash；现在零件进了产品，问题才从「能不能跑」
+      变成「该不该这样跑」。
+    </p>
+  </div>
+
+  <h2 id="s2"><span class="num">2</span>一个 loop 只有四个旋钮</h2>
+
+  <p>
+    Codex 给 <code>goal</code> 写下的定义，几乎是任何 loop 的规格书：一个 goal 要说清
+    <strong>什么状态应该为真、怎么检查、哪些约束必须一直成立</strong>。文档里那句对照最清楚——
+    <em>“A regular prompt says: do this next. A Goal says: keep working until this outcome is true.”</em>
+    <span class="cite" style="display:inline;margin:0">（引自 Codex 文档，转引自 <a href="https://eu.36kr.com/en/p/3904771418867330">InfoQ 的整理</a>）</span>
+  </p>
+
+  <div class="fig">
+    <div class="fig-frame">
+      <div class="cycle">
+        <div class="cycle__step"><b>Goal</b><span>可判定的完成条件</span></div>
+        <div class="cycle__arrow">→</div>
+        <div class="cycle__step"><b>Act</b><span>调工具、改文件</span></div>
+        <div class="cycle__arrow">→</div>
+        <div class="cycle__step"><b>Observe</b><span>读回真实输出</span></div>
+        <div class="cycle__arrow">→</div>
+        <div class="cycle__step"><b>Verify</b><span>用命令判定，不听自述</span></div>
+        <div class="cycle__back"><b>↺ back edge</b>：条件不成立就再来一轮。轮数、token、时间都是预算，不是耐心。</div>
+      </div>
+    </div>
+    <p class="figcap">
+      <b>图 1.</b> 循环的身体只有四步；让它站得住的是第五件东西——写在磁盘上的账本。
+      Ralph 那行 <code>while :; do cat PROMPT.md | claude-code; done</code> 之所以能连续转很多轮，
+      靠的不是循环本身，而是每轮全新的 context 加上 <code>fix_plan.md</code> 这种外部记忆。
+    </p>
+  </div>
+
+  <table>
+    <caption>四个旋钮，以及缺了它会发生什么</caption>
+    <thead><tr><th>部件</th><th>你要写下的东西</th><th>缺了它的失效形态</th></tr></thead>
+    <tbody>
+      <tr><td><strong>完成条件</strong></td><td>一个能被程序判定的状态，例如「<code>test/auth</code> 全绿且 lint 干净」</td><td>agent 主观宣布完成（premature exit），或者永远差一点</td></tr>
+      <tr><td><strong>验证信号</strong></td><td>谁跑、什么命令、看哪一行输出</td><td>写代码的模型给自己打分（maker 兼 checker）</td></tr>
+      <tr><td><strong>预算</strong></td><td>轮数、token、时间、金钱，任选其一做硬上限</td><td>质量早就不涨了，循环还在改措辞</td></tr>
+      <tr><td><strong>外置状态</strong></td><td>计划、试过什么、什么已通过，写在仓库里</td><td>每轮从零重推，重复劳动 + 同一个坑踩十次</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Ralph 的作者把第三个旋钮叫 <strong>back pressure</strong>：<em>“anything can be wired in as back pressure to reject invalid code generation”</em>——
+    类型检查、测试、编译器、安全扫描，都是闸门。他还给了一条容易被忽略的工程约束：
+    <strong>轮子转得要多快</strong>。闸门越强越好，但每轮耗时决定你一夜能转几圈。
+  </p>
+
+  <div class="callout callout--quiet">
+    <span class="label">Architect's lens</span>
+    <p>
+      验证信号必须是 <strong>proof</strong>，不是 <strong>claim</strong>。Osmani 的原话是「done 是一个声称，不是证明」。
+      这也是 <code>/goal</code> 类机制要另起一个小模型来判断完成的原因：把 maker 和 checker 分开，
+      分开到连「停不停」这个判断都不由干活的模型做。
+    </p>
+  </div>
+
+  <h2 id="s3"><span class="num">3</span>三个「loop」不是一回事</h2>
+
+  <p>
+    这是设计评审上最常见的混线。同一个词，三种东西，时间尺度差四个数量级，
+    调它们的手段也完全不同。
+  </p>
+
+  <table>
+    <thead><tr><th>loop</th><th>在转的是什么</th><th>时间尺度</th><th>你调它的方式</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>turn loop</strong></td>
+        <td>一个 agent 的 act → observe → act</td>
+        <td>秒</td>
+        <td>工具、context 预算、停止条件</td>
+      </tr>
+      <tr>
+        <td><strong>orchestration loop</strong></td>
+        <td>外层 while 反复启动 agent，每轮全新 context</td>
+        <td>分钟到小时</td>
+        <td>账本格式、每轮任务的选取规则、并发与隔离</td>
+      </tr>
+      <tr>
+        <td><strong>developer loop</strong></td>
+        <td>人 + agent 的 inner / middle / outer</td>
+        <td>秒 → 天 → 月</td>
+        <td>检查点频率、跨 session 记忆、架构与评审门</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    第三行来自 Gene Kim 与 Steve Yegge 的 <em>three developer loops</em>：
+    inner（request-output-verify，秒到分）、middle（跨 session 的上下文与多 agent 协调，小时到天）、
+    outer（架构与治理，周到月）。它讲的是<strong>人的工作节奏</strong>，不是 agent 的推理循环。
+    两者共用「loop」这个词，纯属巧合。
+  </p>
+
+  <p>
+    混淆的代价很具体：装上一个 <code>/goal</code> 就以为 outer loop 有人管了。不是的——
+    <code>/goal</code> 缩短的是 inner 和 orchestration 的循环时间，它不产生架构判断，
+    也不替你决定「这个 PR 该不该合」。
+  </p>
+
+  <h2 id="s4"><span class="num">4</span>图：把「边」从运行时搬到设计时</h2>
+
+  <p>
+    2026 年 6 月，Peter Steinberger 那句「你该设计 loop 来提示 agent」被转了几百万次；
+    7 月 18 日，他换了一句话：<em>“Are we still talking about loops, or have we moved on to graphs?”</em>
+    下面的最佳回复来自 Luis Catacora，值得整句抄进评审模板：
+  </p>
+
+  <div class="takeaway">
+    <span class="label">这句话就是 loop 与 graph 的分界</span>
+    Loops have a lot of fault tolerance. Graphs force you to acknowledge how much of the workflow isn't really modeled at all.
+  </div>
+
+  <p>
+    翻译成架构语言：<strong>循环是延迟决策，图是先做决策</strong>。Loop 把「下一步做什么」推给运行时，
+    你只提供完成条件和闸门；Graph 要求你现在就声明节点、边、失败分支，模型只在节点<em>内部</em>自由。
+    Loop 容忍你没想清楚的地方（模型会补），Graph 逼你把没想清楚的地方显式写出来（写不出来就说明没想清楚）。
+  </p>
+
+  <table>
+    <thead><tr><th></th><th>Loop</th><th>Graph</th></tr></thead>
+    <tbody>
+      <tr><td>谁决定下一步</td><td>模型，在每轮末尾</td><td>你，在图定义里</td></tr>
+      <tr><td>决策时点</td><td>运行时</td><td>设计时</td></tr>
+      <tr><td>失败时</td><td>多转几圈，或者人接手</td><td>走你声明的失败分支</td></tr>
+      <tr><td>可观测性</td><td>看日志猜路径</td><td>路径本来就是枚举出来的</td></tr>
+      <tr><td>代价</td><td>不确定性被藏进运行时</td><td>结构必须提前想清楚，且节点要可重放</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    图不是免费的抽象。LangGraph 这类运行时的核心承诺是 <strong>durable execution</strong>：
+    状态存在 checkpoint 里，中断后从 checkpoint 恢复。代价写在文档里很直白——checkpoint 打在 super-step 边界，
+    恢复时受影响的节点<strong>从头再跑一遍</strong>，所以节点里的副作用必须幂等，要用 upsert 或先读后写。
+    换句话说：你买的是可恢复、可审计、可回放，付的是「每个节点都得能被重复执行」。
+  </p>
+
+  <p>
+    另一件值得先知道的事：Anthropic 把生产里常见的图归纳成三种形状——
+    sequential、parallel、evaluator-optimizer——而他们的建议仍然是<strong>先把它当成单个 agent 试一遍</strong>，
+    单 agent 能过就别拆。先 loop，后 graph，不是因为 loop 更先进，是因为它更便宜。
+  </p>
+
+  <h3>两张图，不是一个</h3>
+
+  <p>
+    真正要画的时候，你会发现有两条线同时在跑。这个区分来自社区讨论（Shubham Saboo 的总结最干净）：
+  </p>
+
+  <div class="buckets">
+    <div class="bucket">
+      <span class="name">Org Graph</span>
+      <span class="note">谁负责哪个域。长期驻留的 agent，保住该域的上下文、专业知识和工具权限。相对稳定，像组织结构。</span>
+    </div>
+    <div class="bucket">
+      <span class="name">Work Graph</span>
+      <span class="note">现在要做什么。随证据分裂、合并、重排、整个消失。每个任务生成一次，做完即弃，像计划。</span>
+    </div>
+  </div>
+
+  <p>
+    对你的流水线，这一对区分回答的是一个很实的问题：<strong>哪些 agent 是岗位，哪些是工单</strong>。
+    岗位要稳定、要有权限边界、要长期记忆；工单应该由图生成、由证据驱动、做完就销毁。
+    把两者混成一个「agent 池」，权限和记忆会同时失控。
+  </p>
+
+  <div class="callout">
+    <span class="label">Architect's lens</span>
+    <p>
+      所以判据不是「该用 loop 还是 graph」，而是「<strong>这条边值不值得在评审会上被声明</strong>」。
+      值得声明的是：合规门、人工审批、跨团队交接、会花钱的外部调用、任何失败后需要人来接手的地方。
+      其余的交还给模型，让它在节点内部自己想办法。
+    </p>
+  </div>
+
+  <p class="cite">
+    主要依据：<a href="https://eu.36kr.com/en/p/3904771418867330">InfoQ / 36Kr 对「loops → graphs」转向的整理</a>（2026-07）·
+    <a href="https://docs.langchain.com/oss/javascript/langgraph/graph-api">LangGraph Graph API</a>（state / node / edge / super-step / checkpointer）·
+    <a href="https://claude.com/blog/common-workflow-patterns-for-ai-agents-and-when-to-use-them">Anthropic: common workflow patterns</a>（2026-03）。
+  </p>
+
+  <h2 id="s5"><span class="num">5</span>练习：把「完成」变成证明</h2>
+
+  <p>
+    三题，检验你能不能把上面四个小节连起来用。选项长度刻意做成一样，别靠形状猜。
+  </p>
+
+  <section class="quiz" data-quiz="quiz-loop-1"></section>
+
+  <script type="application/json" id="quiz-loop-1">
+  {
+    "title": "Retrieval check · loop 与 graph 的边界",
+    "questions": [
+      {
+        "q": "goals / /goal 这类机制和普通 prompt 的根本差别在哪？",
+        "options": ["带可判定的完成条件", "单次生成的代码更长", "自动挑更强的模型跑", "把上下文压缩得更短"],
+        "answer": 0,
+        "explain": "差别不在长度也不在模型，在于「停」这个动作有了判定依据：什么状态为真、怎么检查、哪些约束必须成立。没有这三件事，循环只是重复。"
+      },
+      {
+        "q": "一个 loop 没有可执行的验证信号，最典型的结果是",
+        "options": ["运行变慢但结果可靠", "自己给自己打分通过", "上下文窗口很快溢出", "工具调用次数会变少"],
+        "answer": 1,
+        "explain": "maker 兼 checker。模型会把自己说服过的方案判为完成；所以 /goal 要另起一个小模型判断，Osmani 也把 sub-agent 拆成 writer 与 verifier。"
+      },
+      {
+        "q": "「循环是延迟决策，图是先做决策」这句在说",
+        "options": ["循环只能在本地跑起来", "图比循环更慢但更准确", "要先声明边和失败分支", "循环可以不要任何状态"],
+        "answer": 2,
+        "explain": "图的成本是把结构提前写死：节点、边、失败分支都要声明，而且节点必须可重放（checkpoint 恢复时会重跑）。写不出来，说明这部分还没想清楚。"
+      }
+    ]
+  }
+  </script>
+
+  <div class="task">
+    <span class="label">Real-world task · 20 分钟，贴回来我给你批改</span>
+    <p>拿你团队现在的一条真实流程（哪怕还是人肉 + 一个 agent），做四件事：</p>
+    <ol>
+      <li><strong>画 loop 链</strong>：一行一个 loop，写清「谁触发 / 完成条件 / 验证信号 / 状态写在哪」四列，空格照留。</li>
+      <li><strong>找最空的那一列</strong>：哪一行写不出验证信号？那就是你流水线里第一个会「自动化地自欺」的地方。</li>
+      <li><strong>挑一条边</strong>：现在由模型自己决定的某条转移（比如「改完了 → 开 PR」），问一句：如果我把它声明出来，代价是什么？</li>
+      <li><strong>分类</strong>：你现有的 agent 里，哪个是岗位（Org Graph），哪个是工单（Work Graph）？有没有被混成一个池子？</li>
+    </ol>
+    <p style="margin-bottom:0">只需要回第 2 步的答案我就能批改；四列都填了更好，我会按同一套标准把你的表改成下一课的起点。</p>
+  </div>
+
+  <div class="takeaway">
+    <span class="label">如果只记一件事</span>
+    设计 agentic SDLC 时只问两句话：这条 loop 的「完成」是证明还是声称？这条边该由我声明，还是该留给模型？
+  </div>
+
+  <div class="source">
+    <span class="label">Primary source · 按这个顺序读，约 15 分钟</span>
+    1. <a href="https://addyosmani.com/blog/loop-engineering/">Addy Osmani, Loop Engineering</a>（五块积木 + 一条记忆脊柱 + 三个警告，本文第 1、2 节的主要来源）<br>
+    2. <a href="https://eu.36kr.com/en/p/3904771418867330">InfoQ: Are we still talking about loops, or have we moved on to graphs?</a>（转向 graph 的现场记录，含 Org / Work Graph 的原始讨论）<br>
+    3. <a href="https://ghuntley.com/ralph/">Geoffrey Huntley, Ralph</a>（选读：back pressure 与「一轮一件事」的原始论证）
+  </div>
+
+  <div class="askme">
+    <span class="label">随时打断我</span>
+    这一课把 DSH 的等价物留到了下一课——你这边的 <code>create_goal</code> / <code>schedule_create</code> / <code>subagent</code> /
+    <code>workflow</code> 恰好对上那五块积木，但语义有细节差别（比如 goal 的自动续轮、workflow 的 phase）。
+    想现在就对一遍，或者想让我直接拿你们的仓库设计一条最小 loop，问就行。
+  </div>
+
+  <nav class="footnav">
+    <a href="../reference/loop-graph-map.html">参考卡：Loop → Graph 一页纸 →</a>
+    <a href="#">第 2 课：五块积木在你的 harness 上长什么样（待定）</a>
+  </nav>
+
+</main>
+<script src="../../../assets/quiz.js"></script>
+</body>
+</html>

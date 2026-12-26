@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参考卡 · Loop → Graph 一页纸</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page card">
+
+  <p class="eyebrow"><span>Reference</span><span class="dot"></span><span>One page</span><span class="dot"></span><span>Print me</span></p>
+
+  <h1 style="font-size:2rem">Loop → Graph 一页纸</h1>
+
+  <p class="lede" style="font-size:1rem">
+    设计一条 agentic SDLC 时需要的全部词汇：<strong>一层梯子、四个旋钮、三种 loop、四个图元、两张图、六个失败模式</strong>。
+    配套课程：<a href="../lessons/0001-loop-is-the-atom.html">第 1 课 · 循环是原子，图是接线</a>。
+  </p>
+
+  <h2>1 · 梯子（下往上，每层包住上一层）</h2>
+
+  <table style="margin-top:0.6rem">
+    <thead><tr><th>层</th><th>你设计的对象</th><th>典型问句</th></tr></thead>
+    <tbody>
+      <tr><td><code>prompt</code></td><td>一次指令</td><td>这一次怎么说它才懂</td></tr>
+      <tr><td><code>context</code></td><td>窗口内容</td><td>放哪些文件、规范、历史</td></tr>
+      <tr><td><code>harness</code></td><td>单 agent 的运行环境</td><td>工具、权限、沙箱、记忆、反馈信号</td></tr>
+      <tr><td><code>loop</code></td><td>反复启动与验证的系统</td><td>谁在提示它、什么时候停</td></tr>
+      <tr><td><code>graph</code></td><td>多个 loop 之间的边</td><td>谁负责什么、失败走哪条路</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2 · 一个 loop 的四个旋钮</h2>
+
+  <div class="card-grid">
+    <div class="panel">
+      <h4>要写下</h4>
+      <ul>
+        <li><strong>完成条件</strong>：什么状态为真，怎么检查，哪些约束恒成立</li>
+        <li><strong>验证信号</strong>：谁跑、什么命令、看哪行输出</li>
+        <li><strong>预算</strong>：轮数 / token / 时间 / 钱，任一硬上限</li>
+        <li><strong>外置状态</strong>：计划、试过什么、已通过，落磁盘</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h4>缺了它</h4>
+      <ul>
+        <li>没有完成条件 → 主观宣布完成（premature exit）</li>
+        <li>没有验证信号 → maker 给自己打分</li>
+        <li>没有预算 → 质量平台期之后继续烧</li>
+        <li>没有账本 → 每轮从零重推，同一个坑踩十次</li>
+      </ul>
+    </div>
+  </div>
+
+  <p style="font-size:0.86rem;color:var(--muted)">
+    判据：<strong>done 是 proof，不是 claim</strong>。所以「停不停」这个判断要由另一个模型/另一条命令做。
+  </p>
+
+  <h2>3 · 三种 loop，别混线</h2>
+
+  <table style="margin-top:0.6rem">
+    <thead><tr><th>loop</th><th>转的是什么</th><th>尺度</th><th>旋钮</th></tr></thead>
+    <tbody>
+      <tr><td><strong>turn</strong></td><td>一个 agent 的 act → observe</td><td>秒</td><td>工具、context 预算、停止条件</td></tr>
+      <tr><td><strong>orchestration</strong></td><td>外层反复启 agent，每轮全新 context</td><td>分钟–小时</td><td>账本格式、任务选取、并发隔离</td></tr>
+      <tr><td><strong>developer</strong></td><td>人的 inner / middle / outer</td><td>秒 → 天 → 月</td><td>检查点频率、跨 session 记忆、评审门</td></tr>
+    </tbody>
+  </table>
+
+  <p style="font-size:0.86rem;color:var(--muted)">
+    第三行是 Kim &amp; Yegge 的 three developer loops，讲人的节奏。<code>/goal</code> 缩短前两行，不产生第三行需要的架构判断。
+  </p>
+
+  <h2>4 · 图：四个图元</h2>
+
+  <div class="card-grid">
+    <div class="panel">
+      <h4>LangGraph 式的最小词汇</h4>
+      <ul>
+        <li><strong>State</strong>：共享快照 + reducer</li>
+        <li><strong>Node</strong>：读 state、干活、返回增量</li>
+        <li><strong>Edge</strong>：固定或条件转移</li>
+        <li><strong>Checkpoint</strong>：超步边界上的存档 + interrupt</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h4>代价（写进设计文档）</h4>
+      <ul>
+        <li>恢复时节点<strong>从头重跑</strong> → 必须幂等</li>
+        <li>并行节点共享一个 super-step → 合并语义要想清</li>
+        <li>编译期能查孤儿节点，查不了语义错误</li>
+        <li>图越细，改一次要动的地方越多</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>5 · 两张图</h2>
+
+  <div class="buckets">
+    <div class="bucket">
+      <span class="name">Org Graph · 岗位</span>
+      <span class="note">长期驻留，负责一个域，保住该域上下文、专业知识和工具权限。稳定，像组织结构。</span>
+    </div>
+    <div class="bucket">
+      <span class="name">Work Graph · 工单</span>
+      <span class="note">随证据分裂、合并、重排、消失。按任务生成，做完即弃，像实时生成的计划。</span>
+    </div>
+  </div>
+
+  <p style="font-size:0.86rem;color:var(--muted)">
+    混成一个池子，权限和记忆会同时失控。岗位要边界和长期记忆，工单要可丢弃。
+  </p>
+
+  <h2>6 · 六个失败模式</h2>
+
+  <ul>
+    <li><strong>Self-graded done</strong>：写代码的模型判定自己完成。</li>
+    <li><strong>Infinite polish</strong>：没有预算上限，评估器永远能挑出小问题。</li>
+    <li><strong>Context rot</strong>：长循环里上下文被工具输出淹没，判断力下降。</li>
+    <li><strong>Non-idempotent node</strong>：图恢复后重复开单、重复发消息、重复扣款。</li>
+    <li><strong>Orphan edge</strong>：声明了失败分支但没人测过它真的会走。</li>
+    <li><strong>Unmodeled handoff</strong>：两条 loop 之间的交接靠「模型应该知道」，而不是一个显式的产物。</li>
+  </ul>
+
+  <h2>7 · 映射到 DSH（以当前工具面为准）</h2>
+
+  <table style="margin-top:0.6rem">
+    <thead><tr><th>积木</th><th>DSH 里</th><th>注意</th></tr></thead>
+    <tbody>
+      <tr><td>Automations / heartbeat</td><td><code>schedule_create</code>（rrule，每次可开新 session）</td><td>错过的多次只投递最近一次</td></tr>
+      <tr><td>持久 goal</td><td><code>create_goal</code> / <code>update_goal</code>（含自动续轮）</td><td>完成条件要写成可验证的状态，不是意图</td></tr>
+      <tr><td>Sub-agents（maker/checker）</td><td><code>subagent</code> / <code>subagent_fork</code></td><td>可指定 model 与 reasoning_effort，检查者用另一条路由</td></tr>
+      <tr><td>Graph wiring</td><td><code>workflow</code>（JS 脚本：phase / pipeline / parallel + schema）</td><td>结果带 schema 校验，等于给边加了类型</td></tr>
+      <tr><td>Isolation</td><td><code>git worktree</code> + 每次一个 session</td><td>并发写同一文件仍然是最真实的冲突源</td></tr>
+      <tr><td>Ledger</td><td>仓库里的 markdown</td><td><code>todo_write</code> 活在 context 里，跨 session 会丢</td></tr>
+    </tbody>
+  </table>
+
+  <h2>8 · 白板上怎么画（10 分钟）</h2>
+
+  <ol>
+    <li>横轴写时间，纵轴写 loop。每个 loop 一行，四列：触发 / 完成条件 / 验证信号 / 账本。</li>
+    <li>把空着的格子涂红。红色的格子就是「自动化地自欺」的位置。</li>
+    <li>在 loop 之间画边，每条边标注一个条件。画不出的边，就是还在由模型决定。</li>
+    <li>给每条边标一句话：失败了三步之内谁接手。写不出人，这条边就不该自动。</li>
+  </ol>
+
+  <div class="takeaway" style="margin-top:1.6rem">
+    <span class="label">判据</span>
+    一条边值不值得声明，看它失败时是否需要人来接手；一个 loop 值不值得跑，看它的完成条件能不能被一条命令判定。
+  </div>
+
+  <p class="cite" style="margin-top:1.2rem">
+    依据：<a href="https://addyosmani.com/blog/loop-engineering/">Osmani, Loop Engineering</a> ·
+    <a href="https://eu.36kr.com/en/p/3904771418867330">InfoQ on loops → graphs</a> ·
+    <a href="https://ghuntley.com/ralph/">Huntley, Ralph</a> ·
+    <a href="https://docs.langchain.com/oss/javascript/langgraph/graph-api">LangGraph Graph API</a> ·
+    <a href="https://claude.com/blog/common-workflow-patterns-for-ai-agents-and-when-to-use-them">Anthropic workflow patterns</a> ·
+    <a href="https://github.com/humanlayer/12-factor-agents/blob/main/content/factor-08-own-your-control-flow.md">12-factor agents #8</a> ·
+    <a href="https://itrevolution.com/articles/the-three-developer-loops-a-new-framework-for-ai-assisted-coding/">Kim &amp; Yegge, three developer loops</a>.
+  </p>
+
+</main>
+</body>
+</html>

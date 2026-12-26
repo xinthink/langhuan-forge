@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 课 · 图是入口，源文件才是资产</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page">
+
+  <p class="eyebrow">
+    <span>Lesson 01</span><span class="dot"></span><span>Archify</span><span class="dot"></span><span>12 min</span>
+  </p>
+
+  <h1>图是入口，源文件才是资产</h1>
+
+  <p class="lede">
+    Archify 把一次架构沟通拆成三段可审计的东西：Agent 写出的<strong>类型化源文件</strong>、
+    Archify 的<strong>校验与渲染回执</strong>、读者能点开的<strong>源码证据</strong>。
+    这一课先给你一张地图，并标出移动平台会撞到的三个边界。
+  </p>
+
+  <div class="meta">
+    <span>v3.4.0 · checkout <code>f12ba73</code></span>
+    <span>本地源 <code>./archify-src</code> · Apache-2.0</span>
+    <span>带走：一张 Archify 地图</span>
+  </div>
+
+  <h2 id="s1"><span class="num">1</span>先拆开：它不是一张画布，是三条产线</h2>
+
+  <p>
+    Archify 的仓库里有两个 Skill 和一个 GitHub Action。它们不在同一层：前两个是 Agent 的工作契约，
+    最后一个是 CI 里的门禁。把三者混在一起，是第一次读它时最容易犯的错。
+  </p>
+
+  <table>
+    <caption>
+      Archify v3.4.0 的三条产线（来源：
+      <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify/SKILL.md">core SKILL.md</a>、
+      <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify-pr/SKILL.md">archify-pr SKILL.md</a>、
+      <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/integrations/github-action/README.md">action README</a>）
+    </caption>
+    <thead>
+      <tr><th>产线</th><th>入口</th><th>产物</th><th>它回答的问题</th><th>依赖</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Core Skill <code>archify</code></td>
+        <td>Agent 按名加载</td>
+        <td>10 种原生图型、Explainer、Story、Code Analysis</td>
+        <td>系统 / 流程 / 状态长什么样？</td>
+        <td>Node.js ≥ 18；真实浏览器检查</td>
+      </tr>
+      <tr>
+        <td>Companion Skill <code>archify-pr</code></td>
+        <td>PR / MR 工作流</td>
+        <td>带 change 标记的变更图与 story</td>
+        <td>这次变更改了什么、传到哪？</td>
+        <td>依赖 core <code>archify</code></td>
+      </tr>
+      <tr>
+        <td>GitHub Action <code>archify-action</code></td>
+        <td>CI workflow</td>
+        <td>Before / Delta / After、PR 评论、漂移门禁</td>
+        <td>这个 PR 让架构漂移了吗？</td>
+        <td>Git、Bash、Node 20/22；不需要 npm install</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--quiet">
+    <span class="label">Naming trap</span>
+    <p>
+      仓库里没有 <code>archify-pr-action</code>。PR 的变更图解来自 <code>archify-pr</code> Skill；
+      CI 的自动化漂移检查来自随仓库发布的 <code>archify-action</code>。
+    </p>
+  </div>
+
+  <h2 id="s2"><span class="num">2</span>Agent 写的是模型，不是图片</h2>
+
+  <p>
+    一次原生图任务的链路是：Agent 读问题与证据，选一种图型，写一个类型化的 JSON 源（例如 <code>candidate.json</code>）；
+    Archify 校验、渲染、做真实浏览器检查；读者拿到独立的 HTML。源文件可以被 review、diff、再生成；
+    HTML 是被打磨过的读者界面。对架构师来说，前者才是资产。
+  </p>
+
+  <div class="cycle">
+    <div class="cycle__step"><b>Choose the question</b><span>Agent picks one of 10 types.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Write the source</b><span>Typed JSON, or .archify.md for a page.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Validate and render</b><span>Schema, render, real-browser check.</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Share the artifact</b><span>Standalone HTML; export on demand.</span></div>
+    <div class="cycle__back"><b>Back edge</b>: repairs go into the source, not into the picture.</div>
+  </div>
+
+  <p>
+    <code>finalize</code> 是这道流水线的门链：<code>validate</code> → <code>deliver</code> → strict <code>check</code> → real-browser <code>browser-check</code>。
+    一张 passing receipt 证明的是这些自动门通过；它默认<strong>不做</strong>视觉审查（<code>visualReview: "not-requested"</code>）。
+    所以它既不是「图好看」的证明，也不是「图对了」的证明。
+  </p>
+
+  <div class="callout">
+    <span class="label">Source of truth</span>
+    <p>
+      图是源文件的投影。要改图，先改源；要推翻图，先给出反证。读者可以在 HTML 里用
+      <code>Shift+E</code> 做离线微调（7 种图型可移动；<code>sequence</code>、<code>timeline</code>、<code>waterfall</code> 保持 labels 模式），
+      但浏览器里的修改<strong>不会</strong>自动回写源文件。
+    </p>
+  </div>
+
+  <h2 id="s3"><span class="num">3</span>四类证据，回答四个不同的问题</h2>
+
+  <p>
+    Archify 最容易让人高估的地方，是把「检查通过」读成「系统正确」。它其实把证据分成了四类，各自只回答一个问题。
+  </p>
+
+  <table>
+    <caption>不同证据不可互相冒充（来源：archify/SKILL.md 的 Delivery / Code Analysis 规则、archify-pr/SKILL.md 的 Evidence rules 与官方边界说明）</caption>
+    <thead>
+      <tr><th>证据</th><th>产物</th><th>它证明什么</th><th>它不证明什么</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>制品检查</td>
+        <td><code>finalize</code> receipt；<code>check</code>；<code>browser-check</code></td>
+        <td>源文件合法、能渲染、浏览器几何检查通过</td>
+        <td>图与真实系统一致；运行时行为</td>
+      </tr>
+      <tr>
+        <td>仓储证据</td>
+        <td>commit-pinned source links；<code>detail</code> excerpts；repo-backed draft</td>
+        <td>某个 commit 的代码里有这些组件 / 关系，可点开核对</td>
+        <td>部署事实；未被建模的路径；代码之外的运行时</td>
+      </tr>
+      <tr>
+        <td>Code Analysis</td>
+        <td><code>analysis/repo.analysis.html</code></td>
+        <td>选定语言与范围内的静态依赖、循环、复杂度热点</td>
+        <td>运行时失败；未覆盖的语言 / 范围；没有发现 ≠ 没有问题</td>
+      </tr>
+      <tr>
+        <td>PR 变更</td>
+        <td><code>archify-pr</code> 的 change marks + 一跳上下文</td>
+        <td>三点 diff 里改了什么、传播到哪些邻居</td>
+        <td>风险 / 可合并结论；作者只报证据</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    运行时不在 Archify 的证据类里：它不接 APM 或 trace，也不会替你测启动耗时。
+    <code>waterfall</code> / <code>timeline</code> 里的时长与事件来自作者写入的源文件，不是 Archify 的测量结果。
+  </p>
+
+  <div class="callout">
+    <span class="label">Read this before trusting a diagram</span>
+    <p>
+      官方的话说得很直白：<a href="https://archify.si/zh/agent-diagrams">「图表达的是作者提供的事实模型。通过图表校验，不等于证明真实系统确实如此运行。」</a>
+      把它贴在评审模板的第一行，比加十条审图规则都管用。
+    </p>
+  </div>
+
+  <h2 id="s4"><span class="num">4</span>移动平台视角：覆盖与盲区</h2>
+
+  <p>
+    把一个移动平台放进去，先看语言覆盖，再看证据类型。这里的结论已经在固定版本的源码（commit <code>f12ba73</code>）上做过一次最小验证。
+  </p>
+
+  <table>
+    <caption>移动平台覆盖检查（2026-12-25 核对）</caption>
+    <thead>
+      <tr><th>你关心</th><th>覆盖</th><th>边界</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Android 源码</td>
+        <td>Code Analysis 有 Java、Kotlin adapter；<code>archify-action</code> 的 <code>language</code> 也接受 <code>java</code> / <code>kotlin</code></td>
+        <td>一次 run 只用一个 adapter；静态观察不等于运行时</td>
+      </tr>
+      <tr>
+        <td>iOS 源码</td>
+        <td>没有 Swift / Objective-C adapter；课程实测 <code>--language swift</code> 返回 <code>extract/adapter-unknown</code></td>
+        <td>仍可用 <code>archify-pr</code> 让 Agent 读 diff 画变更图；但没有静态依赖诊断</td>
+      </tr>
+      <tr>
+        <td>运行时 / 性能</td>
+        <td>不在范围</td>
+        <td>启动耗时、内存、崩溃需要 APM / profile / trace；Archify 的 waterfall 依赖作者提供的数值</td>
+      </tr>
+      <tr>
+        <td>设计沟通</td>
+        <td>Architecture / Sequence / Lifecycle / Dataflow 等 10 种图型 + Explainer</td>
+        <td>每条边都要有作者事实；没有证据的关系应标 unknown，而不是画得像定论</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--quiet">
+    <span class="label">Verified detail</span>
+    <p>
+      该版本 CLI 的 <code>--help</code> 里 <code>--language</code> 列表没有列出 <code>kotlin</code>，
+      但 <code>code-analysis check --language kotlin</code> 能跑通。adapter 的真实清单在
+      <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify/modules/code-analysis/extract/index.mjs">extract/index.mjs</a>：
+      <code>ts, py, java, kotlin, go, rust, c, cpp</code>。
+      判断「支不支持」时，以 adapter 源码 + 一次最小运行为准，不以 help 文本为准。
+    </p>
+  </div>
+
+  <div class="callout">
+    <span class="label">Harness note</span>
+    <p>
+      例如在 DSH 上，Archify 的 DSH 集成是社区包
+      <code>@tt-a1i/archify-dsh@1.2.0</code>，打包 Archify 3.3.0，验收主机是 DSH 0.2.2-rc.5。
+      选用的 DSH 版本可能不同，先确认版本对齐；本课程以固定版本的源码跑 CLI，
+      安装作为单独一步，不假设插件已经兼容。
+      <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/integrations/deepseek-harness/PACKAGE_README.md">集成说明</a>。
+    </p>
+  </div>
+
+  <div class="takeaway">
+    <span class="label">Takeaway</span>
+    透明性不是画得多，而是<strong>主张、证据、校验</strong>三者可以分开检查。
+    对移动平台：先把 Android 的「静态依赖 + 源码证据」链跑通；iOS 先用 PR 变更图和源码链接补沟通层，不要假装有静态证据。
+  </div>
+
+  <h2 id="quiz"><span class="num">5</span>检查一下：你拿走的是地图，不是口号</h2>
+
+  <script type="application/json" id="quiz-l1">
+  {
+    "title": "Archify 的地图与边界",
+    "verdicts": {
+      "all": "地图、证据边界和移动平台盲区都对上了。你可以拿这张图去讲 Archify 的取舍。",
+      "some": "差一点。回到第 2、3 节，再看 Code Analysis 的语言覆盖。",
+      "none": "先回到第 1 节和第 3 节，重新读一遍，再点「重做」。"
+    },
+    "questions": [
+      {
+        "q": "在 Archify 的产物链里，哪一项是可复核的 source of truth？",
+        "options": ["类型化源文件", "渲染后的页面", "浏览器的截图", "导出后的视频"],
+        "answer": 0,
+        "explain": "Agent 写入的类型化源文件是可 review、可 diff 的输入；HTML 是它的渲染结果。"
+      },
+      {
+        "q": "以下哪一项不是 Archify v3.4.0 的原生图型？",
+        "options": ["架构图", "时序图", "雷达图", "瀑布图"],
+        "answer": 2,
+        "explain": "10 种原生图型里没有雷达图；架构、时序、瀑布都在其中。"
+      },
+      {
+        "q": "Code Analysis 的语言覆盖里，缺少的是哪一对？",
+        "options": ["Java / Kotlin", "Swift / Objective-C", "Go / Rust", "C / C++"],
+        "answer": 1,
+        "explain": "课程实测 --language swift 返回 extract/adapter-unknown；iOS 原生栈没有静态 adapter。"
+      },
+      {
+        "q": "通过 finalize 的自动校验，能直接说明的是什么？",
+        "options": ["系统运行时如所画", "部署配置完全正确", "业务逻辑没有缺陷", "图表结构与渲染合格"],
+        "answer": 3,
+        "explain": "自动校验证明的是源文件、渲染和浏览器几何检查通过；系统事实仍要靠源码证据、运行时数据和人的判断。"
+      },
+      {
+        "q": "archify-pr 的输出里，明确禁止出现哪类判断？",
+        "options": ["变更文件的清单", "风险与合并结论", "影响组件的数量", "一跳内的上下文"],
+        "answer": 1,
+        "explain": "它只报变更、路径、计数和上下文；SAFE、LOW RISK、MERGEABLE 等结论由 reviewer 自己做。"
+      }
+    ]
+  }
+  </script>
+  <section class="quiz" data-quiz="quiz-l1"></section>
+
+  <div class="task">
+    <span class="label">10 分钟 · 选一个你熟悉的平台决定</span>
+    <p style="margin:0 0 0.7rem;font-size:0.9rem;color:var(--soft)">
+      不要选教程例子。比如：push 通道抽象、崩溃上报 SDK 的边界、App 启动编排、埋点数据流。
+    </p>
+    <pre><code>question the diagram answers:
+native type:
+3 facts that need evidence:
+what automated checks cannot prove:
+one blind spot:</code></pre>
+    <ol>
+      <li>写一句具体问题（「缓存未命中时谁调谁」比「画系统」好）。</li>
+      <li>从 10 种图型里选一个；说不清就写你的备选。</li>
+      <li>列 3 条必须带源码证据的事实（文件 / 提交）。</li>
+      <li>写明图通过校验也证明不了的东西。</li>
+      <li>标一个盲区：语言、运行时，还是部署。</li>
+    </ol>
+    <p style="margin:0.7rem 0 0;font-size:0.9rem;color:var(--soft)">
+      把这五行发给我，我会据此校准下一课。
+    </p>
+  </div>
+
+  <p class="source">
+    <span class="label">Primary source</span>
+    <a href="https://github.com/tt-a1i/archify/blob/f12ba73ab145b6461fd81f23adfa4c603d2d16f8/archify/SKILL.md">archify/SKILL.md</a>
+    是核心契约：10 种图型、<code>finalize</code> 的四道门、Code Analysis 入口、证据与交付边界都在里面。
+    人类可读的入口是
+    <a href="https://archify.si/zh/agent-diagrams">Agent 画图指南</a>；
+    本课所有「不能证明什么」的判断都出自这两处。
+  </p>
+
+  <div class="askme">
+    <span class="label">随时打断我</span>
+    下一课默认有两条候选：<strong>A. 安装 + 用公开示例仓库跑出第一张图</strong>；
+    <strong>B. 先问图要回答什么，再选 10 种图型</strong>。你更想先拿哪个？也可以先把上面的五行练习发我，
+    我会按你的实际平台决定顺序。
+  </div>
+
+  <nav class="footnav">
+    <a href="../reference/archify-map.html">参考卡 · Archify 地图</a>
+  </nav>
+
+</main>
+<script src="../../../assets/quiz.js"></script>
+</body>
+</html>

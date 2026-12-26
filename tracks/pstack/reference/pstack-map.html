@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参考卡 · pstack 装配线与验证门</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page card">
+
+  <p class="eyebrow">
+    <span>Reference</span><span class="dot"></span><span>pstack</span><span class="dot"></span><span>Print me</span>
+  </p>
+
+  <h1 style="font-size:2rem">pstack 装配线与验证门</h1>
+
+  <p class="lede" style="font-size:1rem">
+    1 个入口，22 个剧本，36 个能力，24 条原则，2 个 agent。
+    验证是独立的一道门；formal verification 是四道门里最贵、也最需要说清边界的那一道。
+    一页纸，给团队讲 pstack 的结构。
+  </p>
+
+  <div class="ladder">
+    <div class="ladder__row">
+      <span class="ladder__n">01</span>
+      <span class="ladder__name">Router</span>
+      <span class="ladder__q">One task, one playbook. The router owns routing, not every method.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">02</span>
+      <span class="ladder__name">Playbook</span>
+      <span class="ladder__q">An ordered checklist; its steps are copied into the todo list.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">03</span>
+      <span class="ladder__name">Functional skills</span>
+      <span class="ladder__q">36 capabilities, loaded when a step fires, not all at the start.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">04</span>
+      <span class="ladder__name">Principles</span>
+      <span class="ladder__q">24 decision rules, lazy-loaded and cited by name in the reply.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">05</span>
+      <span class="ladder__name">Agents</span>
+      <span class="ladder__q">Two built-in workers; fresh by default to keep the main context clean.</span>
+    </div>
+    <div class="ladder__row">
+      <span class="ladder__n">06</span>
+      <span class="ladder__name">Verification</span>
+      <span class="ladder__q">Evidence closes the task. Formal verification is opt-in and scoped.</span>
+    </div>
+  </div>
+
+  <h2><span class="num">1</span>How to count</h2>
+
+  <table>
+    <caption>固定 pstack v0.15.51，避免数字口径混用</caption>
+    <thead>
+      <tr><th>Counting unit</th><th>Number</th><th>What it is</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Mode / router</td><td>1</td><td><code>/poteto-mode</code>; picks exactly one playbook per task.</td></tr>
+      <tr><td>Playbooks</td><td>22</td><td>Step checklists owned by the router skill.</td></tr>
+      <tr><td>Functional skills</td><td>36</td><td>Capability leaves such as <code>/architect</code> and <code>/tdd</code>.</td></tr>
+      <tr><td>Principles</td><td>24</td><td><code>principle-*</code> decision rules; each is also a SKILL.md.</td></tr>
+      <tr><td>Built-in agents</td><td>2</td><td><code>poteto-agent</code> and <code>comment-sicko</code>.</td></tr>
+      <tr><td>All SKILL.md files</td><td>60</td><td>36 functional skills + 24 principles.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">2</span>Four verification gates</h2>
+
+  <table>
+    <caption>Each gate answers a different question; none substitutes for another</caption>
+    <thead>
+      <tr><th>Gate</th><th>Artifact</th><th>Answers</th><th>Does not answer</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>TDD / test</td><td><code>/tdd</code></td><td>Does this known case fail before and pass after?</td><td>Unwritten cases and nondeterministic interleavings.</td></tr>
+      <tr><td>Runtime</td><td><code>/verify-&lt;app&gt;</code></td><td>Can the real app be driven and the evidence captured?</td><td>Paths never driven, or absence of defects.</td></tr>
+      <tr><td>Formal</td><td>project-level verify skill</td><td>Every case within the model, bounds, and assumptions?</td><td>The whole system, or out-of-scope code.</td></tr>
+      <tr><td>Independent review</td><td><code>/interrogate</code>, <code>/blast-radius</code></td><td>Can another model or call-chain analysis find a reproduced defect?</td><td>A proof that no defect exists.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">3</span>Formal loop</h2>
+
+  <div class="cycle">
+    <div class="cycle__step"><b>Create</b><span>write a project-local check</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Break</b><span>inject a fault, prove it fails</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Run</b><span>one command, declared scope</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Maintain</b><span>sync after code changes</span></div>
+    <div class="cycle__back"><b>Back edge</b>: move the sync commit only after the model still describes the code.</div>
+  </div>
+
+  <table>
+    <caption>Three formal verification skills</caption>
+    <thead>
+      <tr><th>Skill</th><th>Produces</th><th>Boundary</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>/create-formal-verification-skill</code></td>
+        <td>Project-local verify skill; model, harness, properties, coverage record, sync commit.</td>
+        <td>No product code edits; no weakened property; reports a counterexample if the code already breaks.</td>
+      </tr>
+      <tr>
+        <td><code>/maintain-formal-verification-skill</code></td>
+        <td>Updated model and one verdict per check.</td>
+        <td>Edits only verification. Outcomes: <code>in sync</code>, <code>updated</code>, <code>bug</code>, <code>blocked</code>.</td>
+      </tr>
+      <tr>
+        <td><code>/statechart</code></td>
+        <td>Mermaid statechart for TLA+; lemma graph and proof tree for Lean 4.</td>
+        <td>A result reader and runner, not the source of the property. Cannot hide <code>sorry</code>, failing steps, native code, or custom axioms.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">4</span>Tool choice by question</h2>
+
+  <table>
+    <caption>pstack's default position; the repo's language and toolchain still decide the cheap path</caption>
+    <thead>
+      <tr><th>Question</th><th>Preferred tool</th><th>Cost / failure mode</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Can events happen in a bad order?</td><td>A model checker over a small model of the design; TLA+ is the default in any language.</td><td>Model drift and abstraction gaps; state-space explosion.</td></tr>
+      <tr><td>Does the code itself satisfy a property for every input?</td><td>A verifier that runs on the code (memory safety, overflow, data-structure invariants).</td><td>Tool and language support; verification conditions may be hard.</td></tr>
+      <tr><td>Must the property hold at every size, with no bound?</td><td>A proof assistant; a bound is not enough.</td><td>Proof engineering cost; trust boundary and axioms still matter.</td></tr>
+      <tr><td>No verifier runs on this language.</td><td>Generated-input testing against the real code, not a hand-written model of a function.</td><td>Still bounded by the generator and inputs; not a proof.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="num">5</span>Rules that keep it honest</h2>
+
+  <ul class="checklist">
+    <li><strong>True to the code.</strong> Every model step maps to a file and function a reviewer can open; one indivisible step in code stays one in the model.</li>
+    <li><strong>Able to fail.</strong> A check that has never failed proves nothing; inject a fault and confirm it catches it.</li>
+    <li><strong>Findings stay findings.</strong> Do not weaken the property or model to make a check pass; report the counterexample.</li>
+    <li><strong>Honest about scope.</strong> State the property, the harm, the bounds, the assumptions, and what is not covered.</li>
+    <li><strong>Cheap to rerun.</strong> One command, reproducible tool version, short enough for the next agent to use on every relevant change.</li>
+    <li><strong>Kept in step.</strong> Record covered files and the sync commit; after covered code changes, recheck before trusting a pass.</li>
+  </ul>
+
+  <div class="callout callout--quiet">
+    <span class="label">Before modeling shared state</span>
+    Ask whether the concurrent actors need to write the same object at all. If they publish independent facts,
+    give each its own file, key, or branch and merge on read. Serialize a shared writer only when that single-writer
+    invariant is real. See <code>principle-separate-before-serializing-shared-state</code>.
+  </div>
+
+  <p>
+    版本：pstack <code>v0.15.51</code>（官方 <code>cursor/plugins</code> commit <code>3f7f415</code>，MIT）。
+    Sources：
+    <a href="https://github.com/cursor/plugins/tree/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack">pstack 源</a> ·
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/docs/guide/06-verify-and-ship.md">official verification guide</a> ·
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/statechart/SKILL.md">/statechart</a>.
+  </p>
+
+  <nav class="footnav">
+    <a href="../lessons/0001-pstack-in-one-page.html">第 1 课 · pstack 的装配线</a>
+    <a href="../lessons/0002-question-chooses-the-tool.html">第 2 课 · 先问性质，再问工具</a>
+  </nav>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# --- local/private data -----------------------------------------------------
+.study/
+.study.local.json
+.local/
+*.local.md
+
+# --- project skills: whitelist only the repo-owned study skill --------------
+# External skills (teach, etc.) are dependencies restored by npx from
+# skills-lock.json. They are never committed.
+.agents/skills/*
+!.agents/skills/study/
+!.agents/skills/study/**
+.claude/skills/
+.codex/skills/
+.cursor/skills/
+.gemini/skills/
+.opencode/skills/
+.windsurf/skills/
+
+# --- ignored source checkouts (pinned in sources.json) ---------------------
+tracks/archify/archify-src/
+tracks/pstack/cursor-plugins/
+
+# --- OS / editor / tooling --------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.tmp
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*

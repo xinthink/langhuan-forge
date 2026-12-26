@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 课 · 先问性质，再问工具</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page">
+
+  <p class="eyebrow">
+    <span>Lesson 02</span><span class="dot"></span><span>Formal verification</span><span class="dot"></span><span>13 min</span>
+  </p>
+
+  <h1>先问性质，再问工具</h1>
+
+  <p class="lede">
+    Formal verification 不是某个软件的名字。它是一类保证：<strong>在你声明的范围里，某个性质对所有情况都成立</strong>。
+    pstack 的规则只有一句：先问你要证明的是什么，再选最便宜的工具。这一课先把四个问题分开：
+    坏的顺序、所有输入、任意规模，以及没有 verifier 时的退路。
+  </p>
+
+  <div class="meta">
+    <span>先修：无需 formal verification 经验</span>
+    <span>pstack v0.15.51 · 官方源</span>
+    <span>带走：一张工具选择表</span>
+  </div>
+
+  <h2 id="s1"><span class="num">1</span>一个小例子：为什么测试会漏掉它</h2>
+
+  <p>
+    pstack 的官方指南用库存预留举例：并发下单和超时释放同时发生时，库存可能被超卖。
+    业务上的承诺可以写成一句：<strong>reserved stock plus remaining stock always equals total stock</strong>。
+    一个普通的单元测试往往按顺序执行两个请求，所以它能通过；但这不是说「所有并发顺序都安全」。
+    见 <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/docs/guide/06-verify-and-ship.md">官方 verify-and-ship 指南</a>。
+  </p>
+
+  <p>
+    formal 换了一个问题：<strong>是否存在任何一种 action 顺序，会让这条性质破掉？</strong>
+    为了回答它，你不再直接跑代码，而是先把设计写成一个 <strong>model</strong>：几个变量、几个初始状态、几个 action。
+    model checker 从初始状态出发，枚举所有可达状态；如果某条路径违反性质，它给你一条
+    <strong>counterexample</strong>，也就是从初始状态走到违规状态的一串步骤。
+  </p>
+
+  <table>
+    <caption>先把五个词分开；后面每一课都会回到它们</caption>
+    <thead>
+      <tr><th>词</th><th>在这一课里的意思</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Property / invariant</strong></td><td>必须一直成立的一句话。例：库存不超卖；锁不会同时被两个 owner 持有。</td></tr>
+      <tr><td><strong>Model</strong></td><td>设计的简化状态机：变量、初始状态、action。它不是产品代码。</td></tr>
+      <tr><td><strong>State space</strong></td><td>从初始状态出发，所有能走到的状态。explicit-state 检查器会枚举它。</td></tr>
+      <tr><td><strong>Counterexample</strong></td><td>一条打破性质的执行路径；它是 findings 的起点，不是自动成立的 bug。</td></tr>
+      <tr><td><strong>Bound / assumption</strong></td><td>模型限定了什么、忽略了什么。一个 pass 只覆盖这个范围。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <span class="label">The cost is the model</span>
+    formal verification 不是「多跑一个工具」。真正的成本在模型：你要决定抽象掉什么、哪些 action 是不可分的、
+    哪些范围先不覆盖。pstack 后面用 <code>sync commit</code> 和 <code>/maintain-formal-verification-skill</code>
+    处理的，正是「模型和代码开始分叉」的成本。
+  </div>
+
+  <h2 id="s2"><span class="num">2</span>四个问题，四种工具</h2>
+
+  <p>
+    pstack 的 <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/create-formal-verification-skill/SKILL.md">create-formal-verification-skill</a>
+    把工具选择写成「用问题选工具，而不是用工具选问题」。它承认的最便宜路径，大致是下面四种。
+  </p>
+
+  <table>
+    <caption>四个问题，四种工具</caption>
+    <thead>
+      <tr><th>你要回答的问题</th><th>首选工具</th><th>一个 pass 意味着什么</th><th>主要代价</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>事件会不会以坏的顺序发生？</strong></td>
+        <td>在设计的<strong>小模型</strong>上做 model checking；TLA+ 是 pstack 在这个问题上的默认选择。</td>
+        <td>在声明的模型、bounds 和 assumptions 内，所有可达状态都满足性质。</td>
+        <td>模型漂移；抽象漏掉真正的 bug；状态空间爆炸。</td>
+      </tr>
+      <tr>
+        <td><strong>代码本身对每个输入都满足性质吗？</strong></td>
+        <td>跑在<strong>真实代码</strong>上的 verifier；pstack 不绑定某个产品，按语言和性质选。</td>
+        <td>在工具的假设和范围内，验证条件被证明成立。</td>
+        <td>工具与语言支持；验证条件难产；模型仍然可能不完整。</td>
+      </tr>
+      <tr>
+        <td><strong>性质必须对任意规模成立吗？</strong></td>
+        <td>proof assistant / proof；pstack 的 proof 路线用 Lean 4。</td>
+        <td>在形式系统里，证明项被 kernel 检查通过；结论不依赖一个有限的 bound。</td>
+        <td>proof engineering 的成本；axiom、native code、<code>sorry</code> 的 trust boundary。</td>
+      </tr>
+      <tr>
+        <td><strong>这个语言没有可用的 verifier 吗？</strong></td>
+        <td>对<strong>真实代码</strong>做生成输入测试（generated-input testing），而不是给函数手写一个假模型。</td>
+        <td>一组生成出来的输入没有打破性质。</td>
+        <td>仍然受输入生成器和采样范围限制；这不是 proof。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    注意最下面一行：没有 verifier 时，pstack 不接受「把函数重写成一个 TLA+ 模型再检查」这种替代品。
+    它在 <code>create-formal-verification-skill</code> 里明确说：<em>If no verifier runs on this language, say so,
+    and test the real code with generated inputs, not a hand model of the function.</em>
+    这与上一条「事件顺序用 model checker」不矛盾：前者检查的是<strong>代码的输入性质</strong>，
+    后者检查的是<strong>设计的并发行为</strong>。
+  </p>
+
+  <div class="callout callout--quiet">
+    <span class="label">One-sentence rule</span>
+    <p>
+      <strong>顺序问题用 model checker，输入问题用 code verifier，规模问题用 proof。</strong>
+      三者都回答不了「没有工具可用」这一情况，那就退回对真实代码做生成输入测试，并明确说这不是 proof。
+    </p>
+  </div>
+
+  <h2 id="s3"><span class="num">3</span>TLA+ 与 TLC：语言和检查器是两件事</h2>
+
+  <p>
+    TLA+ 是一个<strong>规格语言</strong>（specification language），用来建模程序与系统，尤其是 concurrent 和 distributed 的系统。
+    TLC 是<strong>explicit-state model checker</strong>，从初始状态开始枚举可达状态，检查 safety 与 liveness，
+    对可执行的 TLA+ 规格做检查。TLA+ 自己也有 proof system TLAPS，但 pstack 的 TLA+ 路线是把模型交给 TLC，
+    而不是把 TLA+ 当 proof assistant。见
+    <a href="https://lamport.azurewebsites.net/tla/tla.html">Lamport 的 TLA+ 页面</a>与
+    <a href="https://lamport.azurewebsites.net/tla/tools.html">TLA+ Tools</a>。
+  </p>
+
+  <table>
+    <caption>TLA+ 家族：别把它们混成一个东西</caption>
+    <thead>
+      <tr><th>名字</th><th>它是什么</th><th>和本课程的关系</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>TLA+</strong></td><td>建模用的 specification language。</td><td>写并发设计的小模型。</td></tr>
+      <tr><td><strong>SANY</strong></td><td>TLA+ 的 parser / syntax checker。</td><td>在检查模型前先发现语法错误。</td></tr>
+      <tr><td><strong>TLC</strong></td><td>explicit-state model checker，检查 safety 与 liveness。</td><td>pstack 的 TLA+ 路线默认用它。</td></tr>
+      <tr><td><strong>TLAPS</strong></td><td>TLA+ 的 proof system。</td><td>存在的另一条路；不是本课程当前主线。</td></tr>
+      <tr><td><strong>Apalache</strong></td><td>symbolic model checker，用 SMT / Z3。</td><td>TLA+ 生态的替代工具；pstack 的 <code>/statechart</code> 不走它。</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    TLC 的「所有情况」有一个前提：<strong>状态空间要有限，或者被约束。</strong>
+    TLC 会枚举它可达的状态；一个没有约束的模型可能永远跑不完。pstack 要求在生成的 verify skill 里写明
+    bounds 和 assumptions，原因就在这里。一个 pass 说的是「在这个模型和这组约束里没有违规」，
+    不是「这个系统的所有实现都正确」。
+  </p>
+
+  <p>
+    当 TLC 找到违规路径时，pstack 不会把路径直接当成 bug 报告。它要求把每一步在真实代码里重放：
+    如果某一步在代码里不可能发生，先怀疑模型；如果每一步都能发生，才是 bug 候选。
+    <code>/statechart</code> 的价值，是把 TLC 的结果读成最短的违规路径，并翻译成业务语言；
+    它不改变「先在代码里重放」这条规则。
+  </p>
+
+  <h2 id="s4"><span class="num">4</span>Lean 4：proof 不是「更大的测试」</h2>
+
+  <p>
+    Lean 4 是 proof assistant，不是 model checker。它检查的是证明项，而不是枚举有限状态。
+    这让它可以处理「性质必须对任意规模成立」这类 bound 不够的问题，但代价是 proof engineering：
+    你要写出证明，且证明要能被 kernel 检查。见
+    <a href="https://lean-lang.org/">Lean 4 官网</a>与
+    <a href="https://lean-lang.org/doc/reference/latest/ValidatingProofs/">Validating a Lean Proof</a>。
+  </p>
+
+  <p>
+    「proof 通过」也不等于「没有 trust boundary」。Lean 允许未完成的证明、额外的 axiom 和原生计算；
+    这些东西需要被审计。pstack 的 <code>/statechart</code> 在 Lean 4 模式里会显式标出
+    <code>sorry</code>、失败步骤、自定义 axiom、native code，并且不能通过 <code>--view</code> 把它们藏掉。
+    它用的是 Lean 4 <code>v4.34.1</code>，并给出明确的 exit verdict。见
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/statechart/SKILL.md">/statechart</a>。
+  </p>
+
+  <div class="callout">
+    <span class="label">Proof is not a badge</span>
+    一个 proof 证明的是「在它的定义、axiom 和假设下，这个定理成立」。它不自动证明：
+    你的产品代码实现了这个定理、这个定理就是你真正想保证的性质、其他性质也成立。
+    这三件事分别要靠 code mapping、property review 和别的验证门。
+  </div>
+
+  <h2 id="s5"><span class="num">5</span>什么时候应该拒绝 formal verification</h2>
+
+  <p>
+    pstack 选择目标的标准不是「这个工具我会用」，而是：<strong>这个承诺一旦被破坏，代价高；
+    而测试又很难碰到那个会破坏它的 case。</strong> 它选最强的这种承诺，不选最容易验证的那个。
+  </p>
+
+  <p>
+    在进入模型之前，先问一个更便宜的问题：并发参与者真的需要写同一个对象吗？
+    如果它们只是在发布各自的事实，先给每个参与者自己的文件、key 或分支，再在读取时合并。
+    只有当「一个共享写目标」本身就是不变量时，才值得 serializing，再用 formal verification 覆盖它的 interleaving。
+    见 <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/principle-separate-before-serializing-shared-state/SKILL.md">Separate Before Serializing Shared State</a>。
+  </p>
+
+  <ul class="checklist">
+    <li>有便宜的本地测试路径：先 <code>/tdd</code>，不要先建模。</li>
+    <li>真实 app 可以驱动并留下证据：先 runtime verification，不要先建模。</li>
+    <li>性质说不清，或者模型会抽象掉那个真正的 bug：不要做。</li>
+    <li>维护不了模型和 sync commit：不要生成一个会静默过期的 verify skill。</li>
+    <li>一个承诺本来就不重要：把成本花在别处。</li>
+  </ul>
+
+  <div class="callout">
+    <span class="label">Takeaway</span>
+    <strong>先问性质，再问工具；先问代价，再问精度。</strong>
+    formal verification 的「通过」只覆盖你声明的模型和范围；它的「失败」先给你一个待重放的 counterexample。
+    把这两句话记住，后面 create / maintain / statechart 的边界就有了坐标。
+  </div>
+
+  <h2 id="quiz"><span class="num">6</span>检查一下：四个问题有没有分开</h2>
+
+  <script type="application/json" id="quiz-l2">
+  {
+    "title": "工具选择",
+    "verdicts": {
+      "all": "四个问题已经分开：顺序、输入、规模，以及没有 verifier 的退路。",
+      "some": "差一点。回到第 2、3 节，再看 TLC 与 Lean 的分工。",
+      "none": "先回到第 1、2 节，把 model、property、counterexample 的差别重读一遍。"
+    },
+    "questions": [
+      {
+        "q": "TLA+ 在 pstack 的 formal verification 里是什么？",
+        "options": ["代码级验证器", "并发模型语言", "交互证明助手", "输入生成测试"],
+        "answer": 1,
+        "explain": "TLA+ 是建模用的 specification language；pstack 在这个问题上默认用 TLA+ 建小模型，再用 TLC 检查。"
+      },
+      {
+        "q": "TLC 的主要工作方式是什么？",
+        "options": ["编译源码类型", "生成随机输入", "枚举可达状态", "检查证明脚本"],
+        "answer": 2,
+        "explain": "TLC 是 explicit-state model checker：从初始状态出发枚举可达状态，检查 safety / liveness；这是它和 proof assistant 的关键区别。"
+      },
+      {
+        "q": "检查发现反例路径后，pstack 要求下一步做什么？",
+        "options": ["立即修改产品代码", "放宽不变量让它过", "删除模型重新开始", "在真实代码里重放"],
+        "answer": 3,
+        "explain": "反例先在真实代码里逐步重放；如果某一步在代码里不可能发生，先修模型。不要弱化属性，也不要直接改产品代码。"
+      },
+      {
+        "q": "pstack 建议用 proof 而不是 bounded check 的情形是什么？",
+        "options": ["任意规模都要成立", "只需检查一个样例", "本地测试足够便宜", "模型总共只有十态"],
+        "answer": 0,
+        "explain": "只要 bound 不够、性质必须在任意规模成立，才考虑 proof；如果只是少数状态或 concrete case，model check / test 更便宜。"
+      }
+    ]
+  }
+  </script>
+  <section class="quiz" data-quiz="quiz-l2"></section>
+
+  <div class="task">
+    <span class="label">6 分钟 · 把一个承诺写成检查题</span>
+    <p style="margin:0 0 0.7rem;font-size:0.9rem;color:var(--soft)">
+      用第 1 课里你写过的那个 formal candidate，或者从你现在的仓库里挑一个。先别写 TLA+。
+    </p>
+    <pre><code>promise:
+harm if broken:
+why tests miss it:
+question type:
+tool:
+what a pass would NOT cover:</code></pre>
+    <ol>
+      <li><strong>question type</strong> 只填四个之一：ordering / every input / every size / no verifier。</li>
+      <li><strong>tool</strong> 只填一个：model checker / code verifier / proof / generated-input tests。</li>
+      <li>最后一行最重要：如果这个检查通过，它<strong>不</strong>覆盖什么？</li>
+    </ol>
+    <p style="margin:0.7rem 0 0;font-size:0.9rem;color:var(--soft)">
+      把这六行发给我。我会用它判断下一课是直接进入 <code>/create-formal-verification-skill</code>，
+      还是先补一个更小的 TLA+ 例子。
+    </p>
+  </div>
+
+  <p class="source">
+    <span class="label">Primary source</span>
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/create-formal-verification-skill/SKILL.md">create-formal-verification-skill</a>
+    的 <em>Let the question choose the tool</em> 一节是这一课的原文；TLA+ / TLC 的分工读
+    <a href="https://lamport.azurewebsites.net/tla/tools.html">TLA+ Tools</a>。
+    想补 Lean 4 的 trust boundary，读
+    <a href="https://lean-lang.org/doc/reference/latest/ValidatingProofs/">Validating a Lean Proof</a>。
+  </p>
+
+  <div class="askme">
+    <span class="label">随时打断我</span>
+    下一课默认进入 <code>/create-formal-verification-skill</code>：它怎么从一个承诺出发，选目标、选工具、写项目级 verify skill，
+    再用故障注入证明「这个检查真的会失败」。如果你现在就想知道「为什么不直接用 Apalache / Dafny」，
+    也可以直接问；我们先把你关心的那条工具线摊开。
+  </div>
+
+  <nav class="footnav">
+    <a href="../reference/formal-tools.html">参考卡 · formal verification 工具选择</a>
+    <span>第 3 课（待定）：create-formal-verification-skill 的四道门</span>
+  </nav>
+
+</main>
+<script src="../../../assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 课 · 一个入口，三层能力，四道验证门</title>
+<link rel="stylesheet" href="../../../assets/base.css">
+</head>
+<body>
+<main class="page">
+
+  <p class="eyebrow">
+    <span>Lesson 01</span><span class="dot"></span><span>pstack</span><span class="dot"></span><span>12 min</span>
+  </p>
+
+  <h1>一个入口，三层能力，四道验证门</h1>
+
+  <p class="lede">
+    pstack 不是「60 个技能一起上场」。它是一条装配线：<code>/poteto-mode</code> 把一次任务送进一个 playbook，
+    playbook 按步骤按需加载 skill，最后用证据收口。这一课要带走的，是这条装配线，以及
+    formal verification 被放在最后一层的哪个位置。
+  </p>
+
+  <div class="meta">
+    <span>v0.15.51 · official <code>3f7f415</code></span>
+    <span>官方源 <code>./cursor-plugins/pstack</code> · MIT</span>
+    <span>带走：一张 pstack 地图</span>
+  </div>
+
+  <h2 id="s1"><span class="num">1</span>先把数字拆开：60 不是「60 个并行提示词」</h2>
+
+  <p>
+    pstack 的仓库里有 <strong>60 个 <code>SKILL.md</code></strong>。这不是 60 个能力，而是两种不同的负载：
+    <strong>36 个 functional skills</strong>（一件事怎么做）和 <strong>24 个 <code>principle-*</code> principles</strong>
+    （一个判断该怎么做）。除此之外，还有 <strong>22 个 playbooks</strong>（一套步骤清单）和
+    <strong>2 个内置 agents</strong>（隔离执行的工作单元）。
+    见 <a href="https://github.com/cursor/plugins/tree/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills">官方 skills 目录</a>与
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/docs/guide/08-principles.md">官方 principles 说明</a>。
+  </p>
+
+  <table>
+    <caption>pstack v0.15.51 的装配单元</caption>
+    <thead>
+      <tr><th>层</th><th>数量</th><th>它回答什么</th><th>什么时候进场</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Mode / router</strong><br><code>/poteto-mode</code></td><td>1</td><td>这次任务该走哪条流程？</td><td>任务开始时由用户调用；它不是一个自动常驻的大提示词。</td></tr>
+      <tr><td><strong>Playbooks</strong></td><td>22</td><td>这条流程的步骤是什么，按什么顺序？</td><td>路由时只选 1 个；步骤被复制进 todo list。</td></tr>
+      <tr><td><strong>Functional skills</strong></td><td>36</td><td>当前这一步需要哪种能力？</td><td>步骤触发时按需加载，不是开场全部塞进上下文。</td></tr>
+      <tr><td><strong>Principles</strong></td><td>24</td><td>这里该做哪个判断，依据是什么？</td><td>lazy-loaded；回复里要指名用了哪条原则。</td></tr>
+      <tr><td><strong>Agents</strong></td><td>2</td><td>哪部分工作该隔离出去做？</td><td>主 agent 派发 <code>poteto-agent</code> 或 <code>comment-sicko</code>，默认用 fresh subagent。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout--quiet">
+    <span class="label">Version trap</span>
+    <p>
+      你会看到 44、36、60 这些数字。它们通常不是同一个口径：v0.15.51 的 60 是仓库里全部 <code>SKILL.md</code>，
+      36 是 functional skills，24 是 principles；不同版本或不同口径可能只数其中一类。
+      先固定版本，再引用数字。本课程以 <code>v0.15.51</code> 和官方源 <code>./cursor-plugins/pstack</code> 为准。
+    </p>
+  </div>
+
+  <div class="callout">
+    <span class="label">Harness note</span>
+    pstack 以 Cursor 插件形态官方发布；本课程直接读官方源文件。当前会话里没有装载 pstack，
+    所以本课把 <code>/poteto-mode</code> 当作<strong>路由层的名字</strong>来读，不假设它现在能作为斜杠命令执行。
+  </div>
+
+  <h2 id="s2"><span class="num">2</span>一次任务只走一条 playbook，skill 是叶子</h2>
+
+  <p>
+    把一条请求交给 <code>/poteto-mode</code>。比如：
+  </p>
+
+  <pre><code>/poteto-mode investigate why two concurrent reservations oversell.
+repro first, then fix and verify.</code></pre>
+
+  <p>
+    路由层先匹配到一条 playbook，再把那条 playbook 的步骤复制进 todo list。接下来，步骤才会去叫 skill：
+    跨函数边界改状态形状时叫 <code>/architect</code>，有便宜复现路径时叫 <code>/tdd</code>，
+    小改动怕碰到隐藏调用方时叫 <code>/blast-radius</code>，交付前叫 <code>/no-comments</code>。
+    这些不是写死在 prompt 里的固定长链，而是由 playbook 的步骤决定的。
+  </p>
+
+  <p>
+    主对话持有 todo 和最终摘要；重活、扫描、隔离的实验交给 subagent。这样做的直接收益是
+    <strong>上下文卫生</strong>：主线程保留目标、决策和证据，不把整份大输出拖进每一轮。
+    见 <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/poteto-mode/SKILL.md">poteto-mode 的 Subagents 规则</a>。
+  </p>
+
+  <div class="callout">
+    <span class="label">Architect's lens</span>
+    pstack 把「流程」和「能力」拆成两种单元：playbook 是可编排的骨架，skill 是可替换的叶子。
+    对你的 skill 库来说，这意味着入口应该拥有<strong>路由权</strong>，而不是拥有<strong>全部方法</strong>。
+    状态也要尽量外置到 todo、project-local verify skill、sync commit 这类可检查的产物里。
+  </div>
+
+  <h2 id="s3"><span class="num">3</span>验证是产品的一部分，不是收尾</h2>
+
+  <p>
+    pstack README 的第一句自述就很明确：它反对「吞吐量优先、质量往后放」；
+    <strong>go fast, go deep first</strong>。所以验证不是一个最后追加的测试步骤，
+    而是几条不同性质的证据链，各自回答不同的问题。见
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/README.md">pstack README</a>。
+  </p>
+
+  <table>
+    <caption>四道验证门：它们回答的问题不同，不能互相冒充</caption>
+    <thead>
+      <tr><th>门</th><th>命令 / artifact</th><th>它回答什么</th><th>它不回答什么</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>TDD / test</strong></td>
+        <td><code>/tdd</code> 写一个失败测试</td>
+        <td>这个已知 case 能复现，修完能过吗？</td>
+        <td>没人写出来的 case，以及非确定性的 interleaving。</td>
+      </tr>
+      <tr>
+        <td><strong>Runtime</strong></td>
+        <td><code>/create-verification-skill</code> → 项目级 <code>/verify-&lt;app&gt;</code></td>
+        <td>真实 app 能按用户路径被驱动，并留下证据吗？</td>
+        <td>没有驱动到的路径，也证明不了「不存在」。</td>
+      </tr>
+      <tr>
+        <td><strong>Formal</strong></td>
+        <td><code>/create-formal-verification-skill</code> → 项目级 verify skill</td>
+        <td>在声明的模型、bounds 与 assumptions 之内，每个 case 都满足性质吗？</td>
+        <td>整个系统；模型没覆盖的代码、假设和边界。</td>
+      </tr>
+      <tr>
+        <td><strong>Independent review</strong></td>
+        <td><code>/interrogate</code>、<code>/blast-radius</code></td>
+        <td>另一个模型或调用链分析，能否找到一个有复现的缺陷？</td>
+        <td>「找不到缺陷」不是不存在缺陷的证明。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    formal 不是「更高级的测试」，它换了一个问题：测试问「我枚举到的 case 对不对」，
+    formal 问「在我声明的范围里，有没有任何 case 会破坏这个性质」。代价是必须先把代码映射成一个模型，
+    并接受模型、bounds 和 assumptions 的边界。这也解释了为什么 pstack 不会把 formal 当作每个任务的默认步骤。
+  </p>
+
+  <div class="callout callout--quiet">
+    <span class="label">Before you model</span>
+    在给共享状态加锁或建模之前，pstack 先问一个更便宜的问题：并发参与者真的需要写同一个对象吗？
+    如果它们只是在发布各自的事实，先给每个参与者自己的文件 / key / 分支，再在读取时合并。
+    只有当「一个共享写目标」本身就是不变量时，才值得 serializing，再用 formal verification 覆盖它的 interleaving。
+    见 <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/principle-separate-before-serializing-shared-state/SKILL.md">Separate Before Serializing Shared State</a>。
+  </div>
+
+  <h2 id="s4"><span class="num">4</span>Formal 是一条闭环，不是三个散装命令</h2>
+
+  <p>
+    pstack 的 formal verification 由三个手工触发的 skill 组成。它们分别管「造」「养」「读」。
+    核心不是某个 TLA+ 语法，而是让验证资产<strong>跟着代码走</strong>，并且<strong>永远保留失败的能力</strong>。
+  </p>
+
+  <div class="cycle">
+    <div class="cycle__step"><b>Create</b><span>write a project-local check</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Break</b><span>inject a fault, prove it fails</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Run</b><span>one command, declared scope</span></div>
+    <div class="cycle__arrow">→</div>
+    <div class="cycle__step"><b>Maintain</b><span>sync after code changes</span></div>
+    <div class="cycle__back"><b>Back edge</b>: advance the sync commit only after the model still describes the code.</div>
+  </div>
+
+  <table>
+    <caption>Formal verification 的三个 skill</caption>
+    <thead>
+      <tr><th>Skill</th><th>它的产物</th><th>关键约束</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>/create-formal-verification-skill</code></td>
+        <td>项目级 verify skill + 模型 / harness / 属性</td>
+        <td>选最有价值的承诺；按问题选工具；用故障注入证明检查能失败；记录覆盖文件与 sync commit。</td>
+      </tr>
+      <tr>
+        <td><code>/maintain-formal-verification-skill</code></td>
+        <td>更新后的模型 / harness，以及每个 check 的 verdict</td>
+        <td>只改验证，不改产品代码；区分 drift 与 bug；不为了让检查通过而弱化属性。</td>
+      </tr>
+      <tr>
+        <td><code>/statechart</code></td>
+        <td>TLA+ 的 Mermaid 状态图；Lean 4 的 lemma graph / proof tree</td>
+        <td>它是<strong>读结果并出图</strong>的入口，不是模型/性质的来源；不能隐藏 <code>sorry</code>、失败步骤、自定义 axiom 或 native code。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    <code>/create-formal-verification-skill</code> 最重要的两条要求，正好对应 formal 的两个常见假安全感。
+    第一，模型必须<strong>对应当前代码</strong>，每一个不可分步骤都要能映射到 reviewer 能打开的函数和路径；
+    第二，检查必须<strong>曾经失败过</strong>：临时改坏一行、确认检查能抓住，再撤回。
+    如果当前代码本来就违反性质，它报告反例，而不是改弱性质。见
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/create-formal-verification-skill/SKILL.md">create 的 What makes it good</a>。
+  </p>
+
+  <p>
+    <code>/maintain-formal-verification-skill</code> 处理的是更隐蔽的情况：代码已经变了，模型没变，
+    旧检查<strong>静默通过</strong>。这时的通过不是正确性证据，而是「仍然描述旧代码」的证据。
+    它会给出四种 verdict：<code>in sync</code>、<code>updated</code>、<code>bug</code>、<code>blocked</code>；
+    一次 check 可以既是 updated 又是 bug。见
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/maintain-formal-verification-skill/SKILL.md">maintain 的 Outcomes</a>。
+  </p>
+
+  <h2 id="s5"><span class="num">5</span>为什么 formal 不走自动路由</h2>
+
+  <p>
+    <code>/poteto-mode</code> 会自动选择 playbook，也会在步骤里叫 skills；但
+    <code>/create-formal-verification-skill</code>、<code>/maintain-formal-verification-skill</code>、
+    <code>/statechart</code> 都不在它的自动路由里。create / maintain 由用户显式调用；
+    statechart 由用户或生成的 verify skill 调用来读 TLA+ / Lean 的结果。只有 <code>/setup-pstack</code> 会主动 offer 一次：
+    如果项目还没有 formal verification skill，它问你要不要生成一个；你说不，它就不再推。
+  </p>
+
+  <p>
+    这是刻意的成本设计。formal verification 的目标是「bug 代价高、测试又够不到」的那一小块：
+    「Any language, whichever tool fits」的前提是先选对问题。TLA+ 的默认位置是<strong>事件是否会发生坏的顺序</strong>；
+    如果是代码本身的每个输入都要成立的性质，通常是跑在代码上的 verifier；
+    如果性质必须对任意规模成立，bound 不够，才可能上 proof。
+    如果这个语言没有可用的 verifier，pstack 要求退回到<strong>对真实代码做生成输入测试</strong>，
+    而不是给函数手写一个假模型。
+  </p>
+
+  <div class="callout">
+    <span class="label">Takeaway</span>
+    下一次你看到「pstack 有 36 个 skills」时，先不要数功能。问三件事：
+    <strong>入口是谁、playbook 选哪条、证据是什么</strong>。
+    对 formal verification 再加一问：<strong>它证明的是哪个范围内的哪个性质</strong>。
+  </div>
+
+  <h2 id="quiz"><span class="num">6</span>检查一下：你拿走的是地图，不是口号</h2>
+
+  <script type="application/json" id="quiz-l1">
+  {
+    "title": "pstack 的装配线",
+    "verdicts": {
+      "all": "地图、验证门和 formal 闭环都对上了。你可以拿这张图去讲 pstack 的取舍。",
+      "some": "差一点。回到第 1、3 节，再看 formal 闭环的 sync commit。",
+      "none": "先回到第 1 节和第 4 节，重新读一遍，再点「重做」。"
+    },
+    "questions": [
+      {
+        "q": "pstack 的 /poteto-mode 在架构中主要负责什么？",
+        "options": ["保存项目状态", "执行模型检查", "匹配任务剧本", "生成验证证据"],
+        "answer": 2,
+        "explain": "它把请求匹配到 1 个 playbook，再按步骤调用 skills；它自己不是大而全的执行器。"
+      },
+      {
+        "q": "以下哪项不是 pstack v0.15.51 的组成部分？",
+        "options": ["二十二个剧本", "三十六个能力", "二十四条原则", "四十四条命令"],
+        "answer": 3,
+        "explain": "60 个 SKILL.md = 36 functional skills + 24 principles；playbooks 是 22 个，不是 44。"
+      },
+      {
+        "q": "TLA+ / TLC 在 pstack 里最常处理的属性是哪类？",
+        "options": ["内存指针安全", "并发事件顺序", "类型系统约束", "界面布局差异"],
+        "answer": 1,
+        "explain": "判断事件是否会发生坏的顺序，通常用 model checker；TLA+ 是 pstack 在这个问题上的默认选择。"
+      },
+      {
+        "q": "formal verify skill 记录 sync commit 的直接目的是什么？",
+        "options": ["发现模型已经过期", "压缩模型状态空间", "自动选择验证工具", "证明当前代码正确"],
+        "answer": 0,
+        "explain": "sync commit 是模型与代码对齐的时间点；覆盖的代码在此之后变了，就说明需要再核对，而不是继续相信旧结果。"
+      }
+    ]
+  }
+  </script>
+  <section class="quiz" data-quiz="quiz-l1"></section>
+
+  <div class="task">
+    <span class="label">8 分钟 · 一次真实的路由推演</span>
+    <p style="margin:0 0 0.7rem;font-size:0.9rem;color:var(--soft)">
+      用你最近做过的一件事，不要用教程里的例子。填不出来的格子，就是你团队里还没有定义清楚的地方。
+    </p>
+    <pre><code>task:
+likely playbook:
+skills that step would load:
+evidence that would close it:
+formal candidate?:</code></pre>
+    <ol>
+      <li>写一句任务描述，尽量具体到「什么坏了 / 什么要成立」。</li>
+      <li>猜它最可能走哪条 playbook；再写这条流程会叫到哪 1–2 个 skill。</li>
+      <li>写下收口证据：测试、真实 app 截图、还是 formal 检查。不要只写「验证通过」。</li>
+      <li>给一个 formal candidate：这个承诺是否「坏了代价高、测试够不到」？如果不值得，直接写 no。</li>
+    </ol>
+    <p style="margin:0.7rem 0 0;font-size:0.9rem;color:var(--soft)">
+      把这五行发给我，我会用它校准后面的 formal verification 课；也可以直接说你卡在哪一格。
+    </p>
+  </div>
+
+  <p class="source">
+    <span class="label">Primary source</span>
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/README.md">pstack README</a>
+    与
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/skills/poteto-mode/SKILL.md">/poteto-mode</a>：
+    一个讲「为什么这样设计」，一个讲「路由和上下文边界」。formal 部分先读
+    <a href="https://github.com/cursor/plugins/blob/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack/docs/guide/06-verify-and-ship.md">官方 verify-and-ship 指南</a>，
+    下一课会把它拆成工具选择。
+  </p>
+
+  <div class="askme">
+    <span class="label">随时打断我</span>
+    下一课默认讲 <strong>formal verification 是什么、不是什么</strong>：先把 TLA+、TLC、代码级 verifier、proof
+    和生成输入测试分开，再谈 pstack 怎么选。如果你已经有 TLA+ / Lean 4 经验，直接告诉我；
+    我会跳过基础，改成读 pstack 的边界和失败模式。
+  </div>
+
+  <nav class="footnav">
+    <a href="../reference/pstack-map.html">参考卡 · pstack 装配线与验证门</a>
+    <a href="0002-question-chooses-the-tool.html">第 2 课 · 先问性质，再问工具</a>
+  </nav>
+
+</main>
+<script src="../../../assets/quiz.js"></script>
+</body>
+</html>
