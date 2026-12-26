@@ -734,7 +734,7 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=str(cwd), text=True, capture_output=True)
 
 
-def _check_git(report: Report, overlay: Path | None) -> None:
+def _check_git(report: Report, overlay: Path | None, manifest: dict | None) -> None:
     if not (ROOT / ".git").exists():
         report.warn("public repo is not initialized as git; skipped tracking checks")
         return
@@ -753,21 +753,21 @@ def _check_git(report: Report, overlay: Path | None) -> None:
     if tracked_overlay:
         report.err("the private .study overlay is tracked by the public repo")
 
-    manifest = _load_sources_manifest(report)
     if manifest:
         for src in manifest.get("sources", []):
             path = src.get("path", "")
             if path and _git(["ls-files", path], ROOT).stdout.strip():
                 report.err(f"ignored source is tracked: {path}")
-            if path and _git(["check-ignore", "-q", path], ROOT).returncode != 0:
+            if path and _git(["check-ignore", "-q", path.rstrip("/") + "/"], ROOT).returncode != 0:
                 report.err(f"source path is not gitignored: {path}")
 
     for ignored in (".study", ".study.local.json"):
-        if _git(["check-ignore", "-q", ignored], ROOT).returncode != 0:
+        probe = ignored + "/" if ignored == ".study" else ignored
+        if _git(["check-ignore", "-q", probe], ROOT).returncode != 0:
             report.err(f"path should be gitignored but is not: {ignored}")
     if _git(["check-ignore", "-q", ".agents/skills/study/SKILL.md"], ROOT).returncode == 0:
         report.err("the study skill is accidentally gitignored")
-    if _git(["check-ignore", "-q", ".agents/skills/teach"], ROOT).returncode != 0:
+    if _git(["check-ignore", "-q", ".agents/skills/teach/"], ROOT).returncode != 0:
         report.warn("teach skill path is not matched by a gitignore rule")
 
     for pointer in ("CLAUDE.md", "GEMINI.md", ".cursor/rules", ".github/copilot-instructions.md"):
@@ -965,8 +965,8 @@ def do_check(verbose: bool = True) -> Report:
     _check_skills_lock(report)
     overlay = find_overlay(required=False)
     events, records = _check_overlay(report, overlay)
-    _load_sources_manifest(report)
-    _check_git(report, overlay)
+    manifest = _load_sources_manifest(report)
+    _check_git(report, overlay, manifest)
     if verbose:
         report.ok(f"public structure: {track_count} tracks")
         report.ok(f"HTML local links: {html_links}; quiz questions: {questions}")
