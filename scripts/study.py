@@ -19,6 +19,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from html import unescape
 from html.parser import HTMLParser
@@ -1114,6 +1115,12 @@ def _source_clone(src: dict) -> bool:
         head = _git(["rev-parse", "HEAD"], path).stdout.strip()
         if head == commit:
             print(f"{src['path']}: already at pinned commit")
+        elif not head:
+            print(
+                f"error: {src['path']} is an incomplete checkout; remove it and retry",
+                file=sys.stderr,
+            )
+            return False
         else:
             print(
                 f"warning: {src['path']} is at {head[:12]}, pinned {commit[:12]}; "
@@ -1124,23 +1131,53 @@ def _source_clone(src: dict) -> bool:
 
     path.parent.mkdir(parents=True, exist_ok=True)
     sparse = src.get("sparse")
-    if sparse:
-        r = _run(["git", "clone", "--filter=blob:none", "--no-checkout", repo, str(path)], path.parent)
-        if r.returncode != 0:
-            print(f"error: clone failed for {src['path']}: {r.stderr.strip()}", file=sys.stderr)
-            return False
-        _git(["sparse-checkout", "init", "--cone"], path)
-        _git(["sparse-checkout", "set", *sparse], path)
-        r = _git(["checkout", commit], path)
-    else:
-        r = _run(["git", "clone", repo, str(path)], path.parent)
-        if r.returncode == 0:
-            r = _git(["checkout", commit], path)
-    if r.returncode != 0:
-        print(f"error: clone/checkout failed for {src['path']}: {r.stderr.strip()}", file=sys.stderr)
-        return False
-    print(f"{src['path']}: cloned at {commit[:12]}")
-    return True
+    last_error = ""
+    for attempt in range(1, 4):
+        try:
+            if path.exists():
+                shutil.rmtree(path)
+            path.mkdir(parents=True, exist_ok=True)
+            r = _git(["init", "-q", "-b", "main"], path)
+            if r.returncode != 0:
+                last_error = r.stderr.strip()
+                raise RuntimeError(last_error)
+            r = _git(["remote", "add", "origin", repo], path)
+            if r.returncode != 0:
+                last_error = r.stderr.strip()
+                raise RuntimeError(last_error)
+            # Fetch exactly the pinned commit, one level deep. This avoids
+            # downloading the full history of large upstream repositories.
+            r = _git(["fetch", "--depth", "1", "origin", commit], path)
+            if r.returncode != 0:
+                last_error = r.stderr.strip()
+                raise RuntimeError(last_error)
+            if sparse:
+                _git(["sparse-checkout", "init", "--cone"], path)
+                _git(["sparse-checkout", "set", *sparse], path)
+            r = _git(["checkout", "--quiet", "--detach", "FETCH_HEAD"], path)
+            if r.returncode != 0:
+                last_error = r.stderr.strip()
+                raise RuntimeError(last_error)
+            head = _git(["rev-parse", "HEAD"], path).stdout.strip()
+            if head != commit:
+                last_error = f"checked out {head[:12]}, expected {commit[:12]}"
+                raise RuntimeError(last_error)
+            print(f"{src['path']}: fetched at {commit[:12]} (shallow)")
+            return True
+        except Exception as exc:  # network and git failures are retried below
+            last_error = str(exc)
+            if attempt < 3:
+                print(
+                    f"retrying source fetch for {src['path']} ({attempt}/3): {last_error}",
+                    file=sys.stderr,
+                )
+                time.sleep(attempt)
+    shutil.rmtree(path, ignore_errors=True)
+    print(
+        f"error: source fetch failed for {src['path']}: {last_error}",
+        file=sys.stderr,
+    )
+    return False
 
 
 def cmd_bootstrap(args: argparse.Namespace) -> int:
