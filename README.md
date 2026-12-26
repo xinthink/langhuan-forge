@@ -112,6 +112,11 @@ old personal files instead of deleting them.
   their pinned commits when missing.
 - `.github/` is intentionally absent for now. No workflow exists yet.
 
+## Research notes
+
+- [grill-me and learning: a survey of the packaged mattpocock skills](docs/research/learning-with-grill-me.md)
+  — what the 27 packaged skills can and cannot contribute to the learning loop.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Upstream source checkouts keep their own licenses.
